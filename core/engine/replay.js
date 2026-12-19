@@ -28,7 +28,8 @@ function parseJsonLines(text) {
 }
 
 function validateOutcome(value, label, config) {
-  if (!value || typeof value !== 'object') throw new IncompleteReplayError(`${label} outcome is missing`);
+  if (value === undefined) throw new IncompleteReplayError(`${label} outcome is missing`);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new ValidationError(`${label} must be an object`);
   const allowed = new Set(['resourceCost', 'failures', 'escalations', 'incidentLoss']);
   for (const key of Object.keys(value)) if (!allowed.has(key)) throw new ValidationError(`${label} has unknown property: ${key}`);
   for (const key of ['resourceCost', 'failures', 'escalations', 'incidentLoss']) {
@@ -105,6 +106,12 @@ function replay({ jsonl, ledger, playbook, config, policy = 'shadow', evolvePlay
     seen.add(scenario.id);
     const request = validateRequest(scenario.request);
     const outcomes = {};
+    if (scenario.outcomes !== undefined && (!scenario.outcomes || typeof scenario.outcomes !== 'object' || Array.isArray(scenario.outcomes))) {
+      throw new ValidationError(`scenario ${scenario.id} outcomes must be an object`);
+    }
+    if (scenario.outcomes && Object.keys(scenario.outcomes).some(tier => !['T1', 'T2', 'T3'].includes(tier))) {
+      throw new ValidationError(`scenario ${scenario.id} has an unknown outcome tier`);
+    }
     for (const tier of ['T1', 'T2', 'T3']) outcomes[tier] = validateOutcome(scenario.outcomes?.[tier], `${scenario.id}.${tier}`, checkedConfig);
     const decision = route({ request, ledger: working, playbook: book, config: checkedConfig, policy });
     const chosenTier = decision.effective.tier;

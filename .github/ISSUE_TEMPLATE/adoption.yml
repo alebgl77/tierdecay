@@ -1,0 +1,46 @@
+name: Downstream trial
+description: Report a real integration, a failed trial or a decision to stop using TierDecay.
+title: "[Trial] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report will be public. Share only information you have permission to publish.
+        Omit private paths, raw ledgers, prompts, source code, credentials, invoices and customer data.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Furthest stage reached
+      options:
+        - Installation or state validation
+        - Shadow evaluation
+        - Live routing
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Environment and reproduction
+      description: Include the TierDecay tag or commit, adapter, policy, trial dates and a redacted verification command.
+    validations:
+      required: true
+  - type: textarea
+    id: outcomes
+    attributes:
+      label: What happened
+      description: Count tasks and executions separately. Include actual tiers, passes, failures, retries and unknown outcomes. For setup failures describe the blocker.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Independent verification
+      description: If permitted, link a public downstream revision or CI run and explain how a reviewer can check the decision and acceptance result.
+  - type: checkboxes
+    id: permission
+    attributes:
+      label: Publication
+      options:
+        - label: I have permission to publish this report.
+          required: true
+        - label: Maintainers may cite this issue as a downstream trial after verification.
