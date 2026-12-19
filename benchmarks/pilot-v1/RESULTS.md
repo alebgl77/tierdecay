@@ -1,149 +1,149 @@
-# Pilot v1 — real model runs on a controlled fixture
+# Pilot v1 | Cost and acceptance on nine coding tasks
 
-**Status:** pilot, 2026-10-01. 36 graded executor runs + 3 distillation runs,
-single session, one fixture repository written for the purpose. It measures
-the mechanism with real models; it is **not** a production-workload benchmark
-and supports no universal savings claim.
+The fast model passed every task without an entry. Across nine tasks the
+TierDecay replay cost **9.30% less than always frontier** and **38.02% more than
+always fast** under warm-cache pricing. With the same sequence of models,
+creating and using entries increased cost by **17.31%**. The fixture did
+not demonstrate a permanent tier change or a production saving.
 
-## Question
+The 2026-10-01 pilot recorded 36 executor runs and three distillations in
+one session. This correction uses those original records. An earlier report
+described a 24.0% execution-only saving as including distillation. The three
+distillations cost a further 0.236746 USD under warm-cache pricing.
 
-On recurring task classes, how do three routes compare on acceptance and
-cost?
+## What the strategies cost
 
-| Arm | Model (as resolved) | Playbook entry in the brief |
-|---|---|---|
-| `t3cold` — static frontier | `claude-opus-5-5` | no |
-| `t1cold` — static fast tier | `claude-sonnet-5-5` | no |
-| `t1pb` — TierDecay probe | `claude-sonnet-5-5` | yes, distilled by Opus from the class's first solve |
+Each task has equal weight. Within a task, average all repetitions for the
+selected arm before adding the task to the total. Charge the three
+distillations once each to the strategy that creates the entries. Amounts
+below are estimated USD across **all nine tasks**.
+
+| Strategy or component | Warm cache | Raw |
+|---|---:|---:|
+| Always fast, no entries | 1.0615235 | 1.5872900 |
+| Frontier first, then fast without entries | 1.2490165 | 2.1405920 |
+| TierDecay execution | 1.2284200 | 2.1199940 |
+| Three distillations | 0.2367460 | 0.4334200 |
+| TierDecay replay including three entries | 1.4651660 | 2.5534140 |
+| Always frontier | 1.6153340 | 2.7123260 |
+
+Simply switching to the fast model after the first task in each class
+provides a control for the cost of the entries. In the six reuse tasks,
+the entries reduced execution costs by 0.0205965 USD in total under warm
+pricing. That covered less than a tenth of their creation cost. Using raw
+pricing, the replay saved **5.86%** against always frontier.
+
+### How the replay works
+
+The three classes start independently with empty ledgers and no entries.
+The rubric scores each first task at 4 and routes it to T2. In this pilot
+the native binding assigns Opus to both T2 and T3, so both use the same
+measured outcome. After each successful first solve, the analysis loads
+the entry distilled from that solve, carries its observation forward and
+replays instances 2 and 3 in order with the entry quoted. Each such task
+contributes one hit regardless of the number of repetitions.
+
+The protocol made **six T1 probes and zero permanent tier changes**.
+A risk-1 entry needs four consecutive successful probes to drop a tier.
+Only two distinct reuses per class were available. The analysis does not
+shuffle dependent tasks. In the earlier 20-order test with seed 7, 17 orders
+placed at least one reuse ahead of the task that supplied its entry.
+
+The generic `bench` input in [scenarios.jsonl](data/scenarios.jsonl)
+models execution only. Its T1 outcome uses Sonnet alone for instance 1 and
+Sonnet with the entry for instances 2 and 3. Consequently, its `staticT1`
+mixes two different arms and omits the cost of creating entries. The
+always-fast strategy above uses the measured `t1cold` runs for all nine tasks.
+Use the [accounting totals](data/summary.json) for comparisons.
+
+## Measured runs
+
+The [executor records](data/results.jsonl) cover the following arms.
+These means weight each run equally. Repeated tasks therefore carry more
+weight here than in the strategy totals.
+
+| Arm | Resolved model | Accepted | Warm USD per run, mean ± sd | Raw USD per run | API calls | Wall s |
+|---|---|---:|---:|---:|---:|---:|
+| `t3cold` | `claude-opus-5-5` | 9/9 | 0.1795 ± 0.0097 | 0.3014 | 6.78 | 34.3 |
+| `t1cold` | `claude-sonnet-5-5` | 15/15 | 0.1167 ± 0.0120 | 0.1643 | 6.00 | 22.9 |
+| `t1pb` | `claude-sonnet-5-5` with entry | 12/12 | 0.1113 ± 0.0125 | 0.1428 | 5.50 | 27.6 |
+
+Each contrast below compares the means of paired task costs, with a
+deterministic bootstrap over task IDs using 10,000 resamples. These
+intervals describe the execution arms. They exclude distillation.
+
+| Contrast | Tasks | Ratio | 95% interval | Lower in |
+|---|---:|---:|---:|---:|
+| Fast alone vs frontier | 9 | 0.657 | 0.626–0.694 | 9/9 |
+| Fast with entry vs frontier | 6 | 0.633 | 0.581–0.685 | 6/6 |
+| Fast with entry vs fast alone | 6 | 0.970 | 0.897–1.049 | 4/6 |
+| Same comparison on API calls | 6 | 0.943 | 0.853–1.063 | 4/6 |
+
+At the observed mean costs, the average distillation would pay for itself
+after two reuses compared with continuing on Opus, or 23 reuses compared
+with switching to Sonnet without an entry after the first solve. The latter
+estimate extrapolates far beyond two reuses, and the interval for the
+incremental cost ratio includes 1. There is no reliable break-even estimate
+against switching alone.
+
+The [probe feedback](data/probe-feedback.jsonl) includes 11 reports of an
+inaccurate or inapplicable step, including two explicit `stale` verdicts.
+For example, a migration that renames a field needs no new default, and
+the documentation table described as alphabetical was already unsorted.
+All 12 runs passed acceptance.
 
 ## Setup
 
-- **Fixture:** `sandbox/` — *kvlite*, a zero-dependency Node.js CLI/library
-  with real conventions enforced by its own visible suite (sorted registries,
-  README usage rows generated from command specs, pure and idempotent
-  migrations, message templates, CHANGELOG entries).
-- **Classes × instances:** `add-command-cli` (delete, rename, count),
-  `add-migration-store` (add-tags, trim-values, rename-legacy-val),
-  `add-rule-validator` (minLength, pattern, enum). Instance *i* starts from the
-  fixture plus the reference solutions of instances < *i* of its class, so a
-  recurring class meets its own history (`harness.js prepare`).
-- **Acceptance:** the visible suite plus hidden per-task tests (`hidden/`).
-  `harness.js validate` proves every hidden test fails on its baseline and
-  passes on its reference solution; CI re-runs that check.
-- **Briefs:** identical across arms (`harness.js brief`) except the quoted
-  playbook entry. Executors ran as fresh general-purpose subagents, isolated to
-  their run directory.
-- **Runs:** `t3cold` 1 per task (9); `t1cold` 1 per task plus a repeat on
-  instances 2–3 (15); `t1pb` 2 per task on instances 2–3 (12). Distillation: 1
-  Opus run per class, given the first instance's brief, accepted diff, and
-  report; its entries are in `playbooks/` verbatim (13–14 lines each).
-- **Cost:** exact input-side usage (input, cache writes, cache reads) per API
-  call from the subagent transcripts, priced at first-party list prices
-  (Opus 4/20, Sonnet 2/10 USD per MTok; cache reads 0.20 for both; 5-minute
-  cache writes 1.25× input). **Warm** cost prices each run's first-call cache
-  write (the subagent's fixed system prompt and tools, identical across arms)
-  as a cache read, removing the dependence of raw cost on which run went
-  first. Total spend of the pilot: about 7.3 USD raw.
-
-## Results
-
-**Acceptance: 36 / 36.** Every run in every arm passed the visible suite and
-the hidden tests. The classes sit below the fast tier's ceiling, so this pilot
-cannot show the playbook rescuing a failing tier.
-
-**Reading the headline numbers:** the 0.657 ratio compares the cold fast tier
-with the cold frontier on paired tasks. The 24.0% figure later in this report
-comes from a protocol replay over the recorded outcomes, including distillation.
-They have different numerators and are not two measurements of a deployed
-TierDecay system's savings.
-
-| Arm | Runs | Accepted | Warm USD / task (mean ± sd) | Raw USD / task | API calls | Tool uses | Wall s |
-|---|---|---|---|---|---|---|---|
-| `t3cold` | 9 | 9 | 0.1795 ± 0.0097 | 0.3014 | 6.78 | 7.67 | 34.3 |
-| `t1cold` | 15 | 15 | 0.1167 ± 0.0120 | 0.1643 | 6.00 | 6.40 | 22.9 |
-| `t1pb` | 12 | 12 | 0.1113 ± 0.0125 | 0.1428 | 5.50 | 5.92 | 27.6 |
-
-Task-paired contrasts (warm USD; 95% interval from a deterministic cluster
-bootstrap over tasks, 10 000 resamples, `analyze.js`):
-
-| Contrast | Tasks | Ratio | 95% interval | Lower in |
-|---|---|---|---|---|
-| fast tier cold vs frontier cold | 9 | **0.657** | 0.626 – 0.694 | 9 / 9 tasks |
-| TierDecay probe vs frontier cold | 6 | **0.633** | 0.581 – 0.685 | 6 / 6 tasks |
-| TierDecay probe vs fast tier cold | 6 | 0.970 | 0.897 – 1.049 | 4 / 6 tasks |
-| same, API calls | 6 | 0.943 | 0.853 – 1.063 | 4 / 6 tasks |
-
-**Economics** (SPEC notation, warm USD per task): `C_distill` = 0.0789.
-Against a static frontier route, `C_hi` = 0.1758, `C_lo` = 0.1113, Δ = 0.0645:
-distillation is recovered at **n ≥ 2** reuses. Against a static fast-tier
-route, Δ = 0.0035 (not significant): break-even would need **23** reuses.
-
-**Replay of the protocol** on these measured outcomes
-(`tierdecay bench`, `data/scenarios.jsonl`, `state/`, `pilot-v1.config.json`):
-first instance of each class routed by the rubric (score 4 → T2 = `opus`),
-later instances probed at T1 with the entry. Protocol fully loaded loss
-1228.4 milli-USD against 1615.3 for always-frontier — a **24.0%** saving; the
-per-task oracle (always fast tier here) is 1040.9 (35.6%). `orderSpread` is 0
-over 20 permutations: with no failures, order cannot matter. `optimize`
-stayed at always-T3: with an empty measured ledger it fails closed until each
-cell has `minSamples` observations — by design.
-
-**Playbook feedback.** All 12 probes reported the entry applied and passing,
-and 11 of 12 also flagged at least one inaccurate or inapplicable step
-(`data/probe-feedback.jsonl`); 2 returned the `stale` verdict outright. The
-recurring defects were facts generalised from one instance: a docs table
-described as sorted that is not, a `run(ctx, { args })` signature that omits
-`flags`, and a "default the new field in `set.js`" step that only applies to
-additive migrations. No defect caused an acceptance failure.
-
-## What this supports — and what it does not
-
-- **Fact (this fixture):** routing recurring classes to the fast tier cut
-  per-task cost by about a third at equal acceptance. That is the saving
-  TierDecay's decay captures, and it is the bulk of the value measured here.
-- **Fact (this fixture):** once the fast tier already passes cold, the
-  distilled entry adds no significant saving (ratio 0.97, interval spans 1).
-  `SPEC.md` §4 now says so: an entry pays for itself only where the lower tier
-  fails or struggles without it.
-- **Fact:** entries distilled from a single instance carry instance-specific
-  claims; the `stale` channel caught them. Confidence-gated decay (3 / 4 / 5
-  hits by risk) keeps such entries probing longer before a permanent
-  downgrade.
-- **Not shown:** behaviour on classes the fast tier fails cold (where the
-  playbook should matter), production repositories, long horizons, other
-  CLIs, Cursor's or any native router, effort-level variation (the subagent
-  tool used here does not expose effort), and hidden thinking tokens (see
-  limitations).
+- The *kvlite* Node.js fixture covers three recurring classes. The command
+  tasks add delete, rename and count. The migrations add tags, trim values
+  and rename a legacy field. The validator tasks add minLength, pattern
+  and enum. Each instance includes reference solutions for earlier
+  instances of its own class.
+- Fresh general-purpose subagents received matching briefs except for the
+  optional entry. Visible tests and hidden acceptance tests graded each
+  run. Each task had one frontier run and one fast run without an entry.
+  The six reuses had a second fast run without an entry and two fast runs
+  with an entry.
+- Opus wrote [one entry per class](playbooks/) using the first brief,
+  accepted diff and report. [Distillation records](data/distill.jsonl)
+  provide the separate costs. The original prompt requested provenance T3.
+  The replay uses T2 to match the rubric and the shared Opus binding.
+- [Pricing](usage.js) uses the recorded input, cache-write and cache-read
+  counts with the pilot's September 2026 rates. Input/output prices per
+  million tokens were USD 4/20 for Opus and 2/10 for Sonnet. Both models
+  used USD 0.20 per million cached reads. Five-minute writes cost 1.25
+  times the input rate. Warm pricing treats the first call's cache writes
+  as cache reads to reduce sensitivity to the order of runs. The raw
+  estimate across all 39 runs was approximately USD 7.32.
 
 ## Limitations
 
-- One author designed the fixture, the tasks, the traps, and the hidden tests.
-- Small n: 6–9 tasks per contrast, 1–2 repeats per cell.
-- Output tokens: transcripts record `output_tokens` at stream start and omit
-  hidden thinking, so output is estimated from visible content (4 chars per
-  token) and is a lower bound. Estimated output was 7–13% of cost (raw vs
-  warm). The two models have different default effort levels and the
-  harness's effort setting was not recorded, so the direction of the bias
-  between arms is unknown.
-- Subagents run with the harness's general-purpose system prompt, not the
-  TierDecay executor definitions, and without effort control.
-- The distiller was told to write `provenance: T3`; the replay state uses T2,
-  which is what the rubric assigns these classes and what the native binding
-  maps to the same `opus` alias.
+One author designed the fixture, tasks, reference solutions and tests.
+There are just three classes and six to nine paired tasks per contrast.
+The successful fast runs leave no cases where an entry could rescue a
+failure. The study also lacks a native-router control, a production
+workload, variation in effort settings and a long enough history to
+measure permanent decay.
+
+The transcripts captured output counts at stream start. The cost estimates
+use visible content at roughly four characters per token and omit hidden
+reasoning. The direction of bias between arms is unknown. The estimates
+cover the recorded model calls. No separate orchestration, human review
+or infrastructure costs were measured.
 
 ## Reproduce
 
+From the repository root, verify the grader, generated data and accounting.
+These commands require no model calls.
+
 ```bash
-node benchmarks/pilot-v1/harness.js validate          # fixture integrity
-node benchmarks/pilot-v1/analyze.js                    # tables above, from data/
-node bin/tierdecay.js bench \
-  --scenario benchmarks/pilot-v1/data/scenarios.jsonl \
-  --ledger benchmarks/pilot-v1/state/ledger.md \
-  --playbook benchmarks/pilot-v1/state/playbook.md \
-  --config benchmarks/pilot-v1/pilot-v1.config.json --permutations 20 --seed 7
+node benchmarks/pilot-v1/harness.js validate
+node benchmarks/pilot-v1/analyze.js --check
+node tests/test-pilot-accounting.js
 ```
 
-To collect new runs: `harness.js prepare TASK DIR`, `harness.js brief TASK DIR
-[playbooks/X.md]`, run one subagent per brief with the model under test, then
-`harness.js record RUN_ID DIR TRANSCRIPT DURATION_MS TOOL_USES`.
-`distill-prompt.example.md` is the distillation prompt (paths elided).
+Running `analyze.js` without `--check` regenerates the summary and scenario
+file. For a new experiment, keep a separate copy of the fixture and its
+records. The harness supports `prepare TASK DIR`, `brief TASK DIR
+[playbooks/X.md]`, `grade TASK DIR` and `record RUN_ID DIR TRANSCRIPT
+DURATION_MS TOOL_USES`. See [the distillation prompt](distill-prompt.example.md).

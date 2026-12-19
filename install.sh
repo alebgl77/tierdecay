@@ -5,7 +5,7 @@
 # Bash (not strict POSIX): uses BASH_SOURCE and arrays.
 set -euo pipefail
 
-VERSION="0.5.0"
+VERSION="0.5.1"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 DEST="$(pwd -P)"
 
@@ -474,6 +474,24 @@ preflight_state_paths() {
   assert_safe_destination "$DEST/.tierdecay/router-config.json"
 }
 
+# Mixed adapters have different Markdown paths. Never copy or merge learned
+# data across them. Warn before seeding, including in --dry-run. The advisor
+# will refuse ambiguous state until the operator explicitly names both files.
+warn_mixed_state() {
+  local ledger playbook
+  if [ "$TARGET" = claude ]; then
+    ledger=".tierdecay/ledger.md"
+    playbook=".tierdecay/playbook.md"
+  else
+    ledger=".claude/routing-ledger.md"
+    playbook=".claude/skills/repo-playbook/SKILL.md"
+  fi
+  if [ -e "$DEST/$ledger" ] || [ -e "$DEST/$playbook" ]; then
+    warn "Mixed routing histories: this installation uses a different layout from $ledger and $playbook."
+    warn "Choose one history for all adapters before routing. CLI and MCP require an explicit --ledger and --playbook pair when both layouts exist."
+  fi
+}
+
 preflight_install_paths() {
   local f rel
   assert_safe_destination "$MANIFEST"
@@ -717,6 +735,7 @@ if [ "$DRY_RUN" != 1 ]; then
   preflight_install_paths
   prepare_manifest
 fi
+warn_mixed_state
 
 case "$TARGET" in
   claude)

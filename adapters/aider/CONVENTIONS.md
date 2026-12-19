@@ -1,12 +1,16 @@
 # TierDecay Protocol — Aider adapter (CONVENTIONS.md)
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 Aider's architect/editor split IS a two-tier router: the architect model
 plans (T3/T2), the editor model applies (T1). TierDecay adds the ledger, the
 playbook, and the decay rules on top. State: `.tierdecay/ledger.md`,
 `.tierdecay/playbook.md` (add both with `/read-only .tierdecay/`).
 
 ## Rules for the architect
-- Recon first (read-only, ≤400 words). Critical work, risk 3, or any class
+- Recon first (read-only, ≤400 words). Critical work, risk 3 on the request or live entry, conflicting declared risks, or any class
   QUARANTINE entry → T3; an epoch change → RECERTIFY at provenance.
   Respect sticky floors, then route before designing: a live
   playbook entry (not quarantined) outranks PRIORS — the editor model gets the
@@ -25,7 +29,7 @@ playbook, and the decay rules on top. State: `.tierdecay/ledger.md`,
 
 ## DISTILL (end of every task — architect dictates, user confirms)
 - One ledger row: `| date | class | predicted | executed | outcome | esc | playbook |`
-  (keep the last 50). Class signature: 2–4 hyphenated tokens
+  (retain measured rows and view the last 50 with `tierdecay history`). Class signature: 2–4 hyphenated tokens
   `verb-object-surface` — reuse an existing one before minting a new one.
   Full protocol: `.tierdecay/PROTOCOL.md`.
 - After a high-tier success on a recurring class: ≤15-line playbook entry

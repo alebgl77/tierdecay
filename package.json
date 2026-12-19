@@ -1,6 +1,6 @@
 {
   "name": "tierdecay",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Per-repo learning layer for AI coding CLI model routing: deterministic advisor over TierDecay Markdown state",
   "license": "MIT",
   "private": true,

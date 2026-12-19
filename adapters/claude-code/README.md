@@ -132,7 +132,7 @@ Claude Code ignores it for agents loaded from plugins.
 The orchestrator can query the deterministic engine as MCP tools
 (`tierdecay_route`, `tierdecay_playbook`, `tierdecay_status`, …) instead of
 reading the ledger by hand. With `tierdecay` on PATH
-(`npm install -g github:alebgl77/tierdecay#v0.5.0`):
+(`npm install -g github:alebgl77/tierdecay#v0.5.1`):
 
 ```bash
 claude mcp add --scope project tierdecay -- tierdecay mcp   # writes .mcp.json for the team

@@ -51,7 +51,7 @@ function validateOutcome(value, label, config) {
 function evolve(entries, request, decision, chosen) {
   if (!request.playbook) return null;
   const entry = entries.find((candidate) => candidate.id === request.playbook);
-  if (!entry || entry.status !== 'live') return null;
+  if (!entry || entry.status !== 'live' || entry.class !== request.class) return null;
   const tier = decision.effective.tier;
   if (chosen.failures > 0) {
     entry.status = 'quarantined';
@@ -67,7 +67,9 @@ function evolve(entries, request, decision, chosen) {
   if (!['probe', 'exploit'].includes(decision.effective.action)) return null;
   entry.hits += 1;
   const needed = requiredHits(entry.risk === undefined ? DEFAULT_ENTRY_RISK : entry.risk);
-  if (decision.effective.action === 'probe' && needed !== null && entry.hits >= needed && Number(tier[1]) < Number(entry.provenance[1])) {
+  // An established lower tier can be selected as "exploit" by optimize.
+  // Its verified hits must cross the same boundary as legacy probes.
+  if (needed !== null && entry.hits >= needed && Number(tier[1]) < Number(entry.provenance[1])) {
     entry.provenance = tier;
     entry.hits = 0;
     return 'decay';
@@ -94,7 +96,7 @@ function replay({ jsonl, ledger, playbook, config, policy = 'shadow', evolvePlay
     if (!scenario || typeof scenario !== 'object' || !scenario.id) throw new ValidationError(`scenario ${index + 1} requires id`);
     const allowed = new Set(['id', 'date', 'request', 'outcomes']);
     for (const key of Object.keys(scenario)) if (!allowed.has(key)) throw new ValidationError(`scenario ${index + 1} has unknown property: ${key}`);
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(scenario.id)) throw new ValidationError(`scenario ${index + 1} id is invalid`);
+    if (typeof scenario.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(scenario.id)) throw new ValidationError(`scenario ${index + 1} id is invalid`);
     const observationDate = scenario.date === undefined ? DEFAULT_REPLAY_DATE : scenario.date;
     if (typeof observationDate !== 'string' || !isIsoDate(observationDate)) {
       throw new ValidationError(`scenario ${scenario.id} date must be a valid YYYY-MM-DD date`);

@@ -12,7 +12,10 @@ With an economic configuration, `shadow` is the default policy; without one,
 both CLI and MCP use `legacy`. It may calculate an optimized recommendation,
 but `effective` is byte-for-byte the legacy decision. `optimize` is explicit
 opt-in and requires an enabled, calibrated economic configuration. Critical or
-risk-3 work always routes to T3. T0 is read-only and can never be returned.
+risk-3 work always routes to T3. Both the request and a live class entry can
+impose this rule. Conflicting explicit risks hold the class at T3. An
+uncited live entry from another epoch blocks descent until it is quoted
+and recertified. T0 is read-only and can never be returned.
 
 A lower-tier candidate exists only when the request names a live, exact-class
 playbook entry. A probe can move at most one tier below that entry's provenance.
@@ -44,6 +47,9 @@ node bin/tierdecay.js replay \
   --config calibrated-router-config.json --policy shadow
 
 node bin/tierdecay.js status --epoch my-bindings-2026-10
+node bin/tierdecay.js init-measured --ledger .tierdecay/ledger.md --out .tierdecay/measured.md
+node bin/tierdecay.js history --ledger .tierdecay/measured.md --limit 20
+node bin/tierdecay.js collect --request request.json --ledger .tierdecay/measured.md --config calibrated-router-config.json
 node bin/tierdecay.js export --format claude      # or codex | antigravity | cursor | json
 node bin/tierdecay.js export --format skills --out .claude/skills
 node bin/tierdecay.js bench --scenario scenarios.jsonl \
@@ -55,7 +61,16 @@ node bin/tierdecay.js mcp                       # MCP server on stdio
 Without `--ledger`/`--playbook`, commands read `.tierdecay/` under `--root`
 (default: the working directory); when only the
 native `.claude/routing-ledger.md` exists they read it and
-`.claude/skills/repo-playbook/SKILL.md` instead.
+`.claude/skills/repo-playbook/SKILL.md` instead. When both layouts contain
+state, select a single coherent pair using both flags, including for MCP.
+The advisor never merges or discards either history. Review both playbooks
+for quarantine and floor restrictions before selecting a pair.
+
+Use the [collection guide](../docs/COLLECTION.md) to start measuring.
+Retain every measured row. The 50-row limit applies only to the history
+view. A class can need more than 50 samples at a single executed tier.
+Check coverage before enabling optimization. A T3-only run cannot provide
+evidence for T1 or T2. Use verified, supervised trials under the same binding.
 
 Run the CLI from the checksum-verified TierDecay distribution; the installer
 adds only `.tierdecay/ROUTER.md` and the disabled local configuration. `route`
@@ -78,7 +93,9 @@ outcomes; `5` unexpected internal failure.
 `doctor` is a read-only health gate: Node version, ledger and playbook parse,
 playbook cap (150 lines), world-writable state files, `MODELS.md`, router
 configuration, guard hook executable (native layout), owed bookkeeping, and
-live entries without `epoch:`. Each check is `ok`, `warn`, or `fail`; any
+live entries without `epoch:`, active measurement bounds and sample coverage.
+Insufficient coverage is a warning. A measurement outside active bounds fails
+the gate. Each check is `ok`, `warn`, or `fail`; any
 `fail` exits 1. The GitHub Action (`action.yml`) wraps it.
 
 `mcp` serves the same functions as MCP tools over newline-delimited JSON-RPC
@@ -93,6 +110,10 @@ get error `-32022` listing the supported ones) or the `initialize` handshake
 (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`).
 
 ## Status, export, and bench
+
+CLI and MCP views inherit the enabled configuration's binding epoch.
+An explicit epoch previews another binding. A route under a calibrated
+policy still requires the request epoch to match the active configuration.
 
 `status` prints, per known class, the default route a request without special
 risk would get (quarantine, recertify, probe, exploit, prior, or rubric), the

@@ -5,10 +5,11 @@
 // ok / warn / fail with a one-line detail; any fail makes the command exit 1.
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseLedger, parsePlaybook } = require('./markdown');
-const { validateConfig } = require('./statistics');
-const { statePaths } = require('./workspace');
+const { parseLedger, parsePlaybook, StateError } = require('./markdown');
+const { validateMeasurements } = require('./statistics');
+const { statePaths, loadConfig, resolveEpoch } = require('./workspace');
 const { status } = require('./status');
+const { collectionPlan } = require('./collection');
 
 const PLAYBOOK_CAP = 150;
 
@@ -38,9 +39,22 @@ function playbookLines(text) {
   return start < 0 ? 0 : lines.slice(start).filter((line) => line.trim()).length;
 }
 
+function report(paths, checks, epoch) {
+  const summary = { ok: 0, warn: 0, fail: 0 };
+  for (const item of checks) summary[item.status] += 1;
+  return { schemaVersion: 1, root: paths.root, layout: paths.layout, epoch: epoch || null, healthy: summary.fail === 0, summary, checks };
+}
+
 function doctor({ root, overrides = {}, epoch } = {}) {
-  const paths = statePaths(root, overrides);
   const checks = [nodeVersion()];
+  let paths;
+  try {
+    paths = statePaths(root, overrides);
+  } catch (error) {
+    if (!(error instanceof StateError)) throw error;
+    checks.push(check('state-layout', 'fail', error.message));
+    return report({ root: path.resolve(root || process.cwd()), layout: 'ambiguous' }, checks);
+  }
   let ledger = null;
   let playbook = null;
 
@@ -49,8 +63,9 @@ function doctor({ root, overrides = {}, epoch } = {}) {
       checks.push(check(label, 'fail', `missing: ${path.relative(paths.root, file) || file} (run the installer or /tierdecay:init)`));
       continue;
     }
-    const text = fs.readFileSync(file, 'utf8');
+    let text;
     try {
+      text = fs.readFileSync(file, 'utf8');
       const parsed = parse(text);
       if (label === 'ledger') ledger = parsed; else playbook = parsed;
       const crlf = text.includes('\r\n');
@@ -71,14 +86,35 @@ function doctor({ root, overrides = {}, epoch } = {}) {
     : check('models', 'warn', '.tierdecay/MODELS.md missing: binding policy is not recorded in this repo'));
 
   let config = null;
-  if (!fs.existsSync(paths.config)) {
-    checks.push(check('router-config', 'ok', 'no router config: advisor runs the protocol (legacy/shadow) only'));
-  } else {
-    try {
-      config = validateConfig(JSON.parse(fs.readFileSync(paths.config, 'utf8')));
+  try {
+    config = loadConfig(paths);
+    if (config) {
       checks.push(check('router-config', 'ok', config.enabled ? `calibrated for epoch ${config.bindingEpoch}` : 'disabled (shadow falls back to the protocol)'));
+    } else {
+      checks.push(check('router-config', 'ok', 'no router config: advisor runs the protocol (legacy/shadow) only'));
+    }
+  } catch (error) {
+    checks.push(check('router-config', 'fail', `${path.relative(paths.root, paths.config)}: ${error.message}`));
+  }
+  if (config?.enabled && ledger) {
+    let measurementsValid = false;
+    try {
+      validateMeasurements(ledger.observations, config);
+      measurementsValid = true;
+      checks.push(check('measurements', 'ok', `measurement bounds checked for epoch ${config.bindingEpoch}`));
     } catch (error) {
-      checks.push(check('router-config', 'fail', `${path.relative(paths.root, paths.config)}: ${error.message}`));
+      checks.push(check('measurements', 'fail', error.message));
+    }
+    if (playbook && measurementsValid) {
+      try {
+        const { summary, thresholds } = collectionPlan({ ledger, playbook, config });
+        const counts = thresholds.slice(0, 3).map(n => n ?? 'unreachable').join('/');
+        const detail = `zero-failure minimum by risk 0/1/2 = ${counts}. ${summary.missing}/${summary.required} required cells lack coverage. ${summary.blocked} groups on hold.`;
+        checks.push(check('collection', summary.ready ? 'ok' : 'warn',
+          summary.ready ? detail : `${detail} Run tierdecay collect --request FILE before enabling optimize.`));
+      } catch (error) {
+        checks.push(check('collection', 'fail', error.message));
+      }
     }
   }
 
@@ -92,7 +128,10 @@ function doctor({ root, overrides = {}, epoch } = {}) {
     }
   }
 
-  const effectiveEpoch = epoch || (config && config.enabled ? config.bindingEpoch : undefined);
+  const effectiveEpoch = resolveEpoch(paths, epoch, config);
+  if (config?.enabled && effectiveEpoch !== config.bindingEpoch) {
+    checks.push(check('binding-epoch', 'warn', `previewing ${effectiveEpoch}, active routing config uses ${config.bindingEpoch}`));
+  }
   if (ledger && playbook) {
     const view = status({ ledger, playbook, epoch: effectiveEpoch });
     // Probes are routing, not debt: only bookkeeping the orchestrator owes counts.
@@ -104,9 +143,7 @@ function doctor({ root, overrides = {}, epoch } = {}) {
     if (unepoched) checks.push(check('epochs', 'warn', `${unepoched} live entr${unepoched === 1 ? 'y has' : 'ies have'} no epoch: line; model changes cannot trigger recertification for them`));
   }
 
-  const summary = { ok: 0, warn: 0, fail: 0 };
-  for (const item of checks) summary[item.status] += 1;
-  return { schemaVersion: 1, root: paths.root, layout: paths.layout, epoch: effectiveEpoch || null, healthy: summary.fail === 0, summary, checks };
+  return report(paths, checks, effectiveEpoch);
 }
 
 module.exports = { doctor, PLAYBOOK_CAP };

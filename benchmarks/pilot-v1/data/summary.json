@@ -132,14 +132,78 @@
         "strict": 2
       }
     },
-    "vsStaticCheapTier": {
+    "vsSwitchWithoutEntry": {
       "C_hi": 0.1148,
       "C_lo": 0.1113,
-      "delta": 0.0035,
+      "delta": 0.0034,
       "breakEvenReuses": {
         "weak": 23,
         "strict": 23
       }
     }
+  },
+  "accounting": {
+    "unit": "USD for all nine tasks",
+    "warm": {
+      "frontier": 1.615334,
+      "fast": 1.0615235,
+      "switchOnly": 1.2490165,
+      "execution": 1.22842,
+      "creation": 0.236746,
+      "protocol": 1.465166,
+      "executionSavingVsFrontierPct": 23.9526,
+      "savingVsFrontierPct": 9.2964,
+      "extraVsFastPct": 38.0248,
+      "extraVsSwitchOnlyPct": 17.3056
+    },
+    "raw": {
+      "frontier": 2.712326,
+      "fast": 1.58729,
+      "switchOnly": 2.140592,
+      "execution": 2.119994,
+      "creation": 0.43342,
+      "protocol": 2.553414,
+      "executionSavingVsFrontierPct": 21.8385,
+      "savingVsFrontierPct": 5.8589,
+      "extraVsFastPct": 60.8663,
+      "extraVsSwitchOnlyPct": 19.2854
+    },
+    "chronological": [
+      {
+        "class": "add-command-cli",
+        "first": "pilot-A1",
+        "entryAfterFirst": "PB-1",
+        "probes": [
+          "pilot-A2",
+          "pilot-A3"
+        ],
+        "decays": 0,
+        "executionMilliUSD": 426.9315
+      },
+      {
+        "class": "add-migration-store",
+        "first": "pilot-B1",
+        "entryAfterFirst": "PB-2",
+        "probes": [
+          "pilot-B2",
+          "pilot-B3"
+        ],
+        "decays": 0,
+        "executionMilliUSD": 403.4775
+      },
+      {
+        "class": "add-rule-validator",
+        "first": "pilot-C1",
+        "entryAfterFirst": "PB-3",
+        "probes": [
+          "pilot-C2",
+          "pilot-C3"
+        ],
+        "decays": 0,
+        "executionMilliUSD": 398.011
+      }
+    ],
+    "probes": 6,
+    "decays": 0
   }
 }

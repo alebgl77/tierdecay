@@ -5,12 +5,16 @@ alwaysApply: true
 
 # TierDecay (always-on Project Rule)
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 This repo runs under the TierDecay protocol. The full adapter lives in
 `AGENTS.md` at the repo root — treat every rule in it as binding, in
 particular:
 
 - Phase discipline: RECON → PLAN → EXECUTE → VERIFY → DISTILL; announce the
-  current phase and route BEFORE touching code. Critical work, risk 3, or any
+  current phase and route BEFORE touching code. Critical work, risk 3 on the request or live entry, conflicting declared risks, or any
   class QUARANTINE entry → T3; epoch change → RECERTIFY at provenance.
   Respect sticky floors (playbook PROBE outranks ledger
   PRIORS; otherwise score the 4-axis rubric — ≥7 or any axis scores 3 = T3).

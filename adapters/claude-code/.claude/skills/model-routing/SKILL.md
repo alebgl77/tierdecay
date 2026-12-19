@@ -8,7 +8,7 @@ description: Complexity-based routing of tasks across four model tiers — front
 ## 0. Ledger pre-check — posterior beats prior
 
 Before scoring anything, apply the safety gates, then read the state:
-- Critical work or risk 3 → T3, regardless of learned defaults.
+- Critical work or risk 3 on the request or live entry, or conflicting declared risks → T3, regardless of learned defaults.
 - Any QUARANTINE entry for the class → T3; revise before reuse.
 - Class has a live **repo-playbook** entry recorded under another binding
   epoch → RECERTIFY at the entry's provenance tier (`tier-decay` §3).

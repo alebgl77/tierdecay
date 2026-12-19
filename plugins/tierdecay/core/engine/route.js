@@ -1,20 +1,25 @@
 'use strict';
 
-const { CLASS_RE, TIERS, StateError } = require('./markdown');
+const { CLASS_RE, StateError } = require('./markdown');
 const { canonicalHash, serialized } = require('./canonical');
+const { needsRecertification } = require('./decay');
 const { ValidationError, validateConfig, validateMeasurements, tierStatistics, ensureFinite } = require('./statistics');
 
 const TIER_NUMBER = { T1: 1, T2: 2, T3: 3 };
 const NUMBER_TIER = { 1: 'T1', 2: 'T2', 3: 'T3' };
 
+function validateClass(taskClass) {
+  if (typeof taskClass !== 'string' || !CLASS_RE.test(taskClass)) throw new ValidationError('request.class must be an exact 2-4 token class signature');
+}
+
 function validateRequest(request) {
   if (!request || typeof request !== 'object' || Array.isArray(request)) throw new ValidationError('request must be an object');
-  if (!CLASS_RE.test(request.class || '')) throw new ValidationError('request.class must be an exact 2-4 token class signature');
+  validateClass(request.class);
   if (!Number.isSafeInteger(request.risk) || request.risk < 0 || request.risk > 3) throw new ValidationError('request.risk must be a safe integer from 0 to 3');
   if (typeof request.critical !== 'boolean' || typeof request.recurring !== 'boolean') throw new ValidationError('request.critical and recurring must be booleans');
   if (!Number.isSafeInteger(request.horizon) || request.horizon < 1) throw new ValidationError('request.horizon must be a positive safe integer');
   if (!request.epoch || typeof request.epoch !== 'string' || /\s/.test(request.epoch)) throw new ValidationError('request.epoch must be a non-empty token');
-  if (request.playbook !== undefined && !/^PB-[1-9][0-9]*$/.test(request.playbook)) throw new ValidationError('request.playbook must be a PB-n id');
+  if (request.playbook !== undefined && (typeof request.playbook !== 'string' || !/^PB-[1-9][0-9]*$/.test(request.playbook))) throw new ValidationError('request.playbook must be a PB-n id');
   validateRubric(request.rubric);
   const allowed = new Set(['class', 'risk', 'critical', 'recurring', 'horizon', 'epoch', 'playbook', 'rubric']);
   for (const key of Object.keys(request)) if (!allowed.has(key)) throw new ValidationError(`unknown request property: ${key}`);
@@ -44,7 +49,29 @@ function rubricTier(rubric) {
   return { tier: 'T1', score };
 }
 
+// A class can veto a route even when the caller did not quote the entry.
+// Status and exports only supply the class. Requests additionally carry risk
+// and epoch, which must be reconciled before using a prior or a cheaper tier.
+function classGuard(request, { live, quarantined }) {
+  const risk = live?.risk;
+  if (risk !== undefined && (!Number.isInteger(risk) || risk < 0 || risk > 3)) {
+    throw new StateError(`invalid playbook risk for class: ${request.class}`);
+  }
+  if (request.critical || request.risk === 3 || risk === 3) {
+    return { tier: 'T3', action: 'safety', reason: 'critical-or-risk3' };
+  }
+  if (quarantined) return { tier: 'T3', action: 'refusal', reason: 'quarantined-class' };
+  if (risk !== undefined && request.risk !== undefined && risk !== request.risk) {
+    return { tier: 'T3', action: 'refusal', reason: 'class-risk-mismatch' };
+  }
+  if (live && !request.playbook && needsRecertification(live, request.epoch)) {
+    return { tier: 'T3', action: 'refusal', reason: 'recertification-required' };
+  }
+  return null;
+}
+
 function resolveClassState(request, playbook) {
+  validateClass(request.class);
   const entries = playbook.entries.filter((entry) => entry.class === request.class);
   const live = entries.filter((entry) => entry.status === 'live');
   const quarantined = entries.filter((entry) => entry.status === 'quarantined');
@@ -53,16 +80,13 @@ function resolveClassState(request, playbook) {
   const floors = new Set(entries.map((entry) => entry.floor).filter(Boolean));
   if (floors.size > 1) throw new StateError(`contradictory floors for class: ${request.class}`);
   const state = { entries, live: live[0] || null, quarantined: quarantined.length > 0, floor: [...floors][0] || null, selected: null };
+  state.guard = classGuard(request, state);
   if (state.quarantined || !request.playbook) return state;
   const selected = playbook.entries.find((candidate) => candidate.id === request.playbook);
   if (!selected) throw new StateError(`referenced playbook does not exist: ${request.playbook}`);
   if (selected.class !== request.class) throw new StateError(`referenced playbook class mismatch: ${selected.id}`);
   state.selected = selected;
   return state;
-}
-
-function recertifying(entry, request) {
-  return Boolean(entry.bindingEpoch && entry.bindingEpoch !== request.epoch);
 }
 
 function higherTier(a, b) { return TIER_NUMBER[a] >= TIER_NUMBER[b] ? a : b; }
@@ -75,10 +99,9 @@ function baselineWithoutPlaybook(request, ledger) {
 }
 
 function legacyRoute(request, ledger, playbook, resolved = resolveClassState(request, playbook)) {
-  if (request.critical || request.risk === 3) return { tier: 'T3', action: 'safety', reason: 'critical-or-risk3' };
-  if (resolved.quarantined) return { tier: 'T3', action: 'refusal', reason: 'quarantined-class' };
+  if (resolved.guard) return resolved.guard;
   const entry = resolved.selected;
-  if (entry && recertifying(entry, request)) {
+  if (entry && needsRecertification(entry, request.epoch)) {
     // A binding change invalidates the evidence behind the entry's descent:
     // run at its provenance tier, entry quoted, until it re-earns its hits.
     return { tier: entry.provenance, action: 'recertify', reason: 'epoch-changed', playbook: entry.id };
@@ -143,8 +166,7 @@ function safeIncumbent(incumbent, cell, request, config) {
 }
 
 function optimizedRoute(request, ledger, playbook, config, legacy, resolved) {
-  if (request.critical || request.risk === 3) return { ...legacy, action: 'safety' };
-  if (resolved.quarantined) return { tier: 'T3', action: 'refusal', reason: 'quarantined-class' };
+  if (resolved.guard) return resolved.guard;
   const entry = resolved.selected;
   const cell = exactCell(ledger, request);
 
@@ -158,7 +180,7 @@ function optimizedRoute(request, ledger, playbook, config, legacy, resolved) {
   const provenanceNumber = TIER_NUMBER[entry.provenance];
   const incumbent = entry.provenance;
   const promotion = safeIncumbent(incumbent, cell, request, config);
-  if (recertifying(entry, request)) {
+  if (needsRecertification(entry, request.epoch)) {
     if (promotion.safe === false || promotion.tier !== incumbent) {
       return { tier: promotion.tier, action: 'promotion', reason: promotion.reason, playbook: entry.id, statistics: promotion.statistics };
     }
@@ -196,6 +218,7 @@ function optimizedRoute(request, ledger, playbook, config, legacy, resolved) {
   }
   if (request.recurring && request.horizon >= 2 && request.risk <= config.maxProbeRisk
       && voi !== null && voi > config.minimumVoi
+      && lowerStats.n >= config.minSamples
       && lowerStats.failureUpper <= config.failureThresholds[request.risk]) {
     return { tier: lower, action: 'probe', reason: 'positive-voi', playbook: entry.id, voi, statistics };
   }

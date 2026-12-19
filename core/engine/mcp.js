@@ -15,10 +15,10 @@ const { status } = require('./status');
 const { exportPosterior, FORMATS } = require('./export');
 const { doctor } = require('./doctor');
 const { appendObservation, validateObservation } = require('./observation');
-const { playbookBlocks } = require('./markdown');
+const { CLASS_RE, playbookBlocks } = require('./markdown');
 const { entryDecay } = require('./decay');
 const { serialized } = require('./canonical');
-const { statePaths, loadState, loadConfig } = require('./workspace');
+const { statePaths, loadState, loadConfig, resolveEpoch } = require('./workspace');
 
 const SERVER = { name: 'tierdecay', version: require('./version').VERSION };
 // Both protocol eras, newest first. 2026-07-28 is stateless: no initialize
@@ -150,20 +150,25 @@ function errorResult(error) {
 function createServer({ root, overrides = {}, allowAppend = false } = {}) {
   const tools = allowAppend ? [...TOOLS, RECORD_TOOL] : TOOLS;
   const paths = () => statePaths(root, overrides);
+  const view = (epoch) => {
+    const where = paths();
+    return { ...loadState(where), epoch: resolveEpoch(where, epoch) };
+  };
 
   const handlers = {
     tierdecay_route({ request, policy }) {
       const where = paths();
       const state = loadState(where);
-      const config = loadConfig(where);
+      const config = policy === 'legacy' ? null : loadConfig(where);
       const chosen = policy || (config ? 'shadow' : 'legacy');
-      return route({ request, ledger: state.ledger, playbook: state.playbook, config: chosen === 'legacy' ? null : config, policy: chosen });
+      return route({ request, ledger: state.ledger, playbook: state.playbook, config, policy: chosen });
     },
     tierdecay_rubric({ rubric }) {
       return rubricTier(rubric);
     },
     tierdecay_playbook({ class: taskClass, epoch }) {
-      const state = loadState(paths());
+      if (typeof taskClass !== 'string' || !CLASS_RE.test(taskClass)) throw new Error('expected an exact class signature');
+      const state = view(epoch);
       const { entries, live } = resolveClassState({ class: taskClass }, state.playbook);
       const quarantined = entries.find((entry) => entry.status === 'quarantined');
       if (quarantined) return { class: taskClass, status: 'quarantined', id: quarantined.id, guidance: 'Never apply a quarantined entry; route to T3 (fail closed) and revise the entry.' };
@@ -171,17 +176,15 @@ function createServer({ root, overrides = {}, allowAppend = false } = {}) {
       const body = playbookBlocks(state.playbookText).get(live.id) || [];
       return {
         class: taskClass, status: 'live', id: live.id, provenance: live.provenance, floor: live.floor || null,
-        decay: entryDecay(live, epoch), quote: [`### ${live.id} · ${live.class}`, ...body].join('\n')
+        decay: entryDecay(live, state.epoch), quote: [`### ${live.id} · ${live.class}`, ...body].join('\n')
       };
     },
     tierdecay_status({ epoch }) {
-      const state = loadState(paths());
-      return status({ ledger: state.ledger, playbook: state.playbook, epoch });
+      return status(view(epoch));
     },
     tierdecay_export({ format, epoch }) {
       if (format === 'skills') throw Object.assign(new Error('skills export writes files; use the CLI'), { exitCode: 2 });
-      const state = loadState(paths());
-      return exportPosterior({ ledger: state.ledger, playbook: state.playbook, playbookText: state.playbookText, epoch, format }).value;
+      return exportPosterior({ ...view(epoch), format }).value;
     },
     tierdecay_doctor({ epoch }) {
       return doctor({ root, overrides, epoch });

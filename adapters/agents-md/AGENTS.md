@@ -1,5 +1,9 @@
 # TierDecay Protocol — universal AGENTS.md adapter
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 <!-- Works with every CLI that reads AGENTS.md: Codex CLI, OpenCode,
      GitHub Copilot, Zed, and friends. (Cursor reads AGENTS.md too but now has
      a dedicated adapter — see adapters/cursor/.) State files:
@@ -29,7 +33,7 @@ net savings depend on fully loaded costs, including failures and escalations.
 1. **RECON** — read-only. Map relevant files, symbols, conventions, risks in
    ≤400 words. No edits, no opinions.
 2. **PLAN** — route every task BEFORE touching code:
-   - critical work or risk 3 → T3; any QUARANTINE entry for the class → T3;
+   - critical work or risk 3 on the request or live entry, or conflicting declared risks → T3; any QUARANTINE entry for the class → T3;
    - live entry from another epoch → RECERTIFY at provenance, entry quoted;
    - class has a live entry in `.tierdecay/playbook.md` (not quarantined,
      floor not reached) → PROBE one tier below the entry's provenance, entry

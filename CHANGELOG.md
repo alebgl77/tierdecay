@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning][semver].
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-20
+
+### Fixed in this release
+
+- Enforce the class risk and quarantine before consulting cheaper routes.
+  Hold conflicting risks at T3 and require a cited entry for recertification.
+- Refuse ambiguous native and portable histories until a matching ledger
+  and playbook are selected. Preserve both originals.
+- Use the active binding epoch for CLI and MCP views. Check active measurement
+  caps in doctor before accepting a project as healthy.
+- Account for all three playbook creation costs in pilot v1. The modeled
+  warm-cache saving against always-frontier is 9.30%. The fast model alone
+  costs less on this fixture. No permanent tier change occurred.
+- Make the distribution CLI directly executable for Linux symlink installs.
+
+### Added
+
+- `collect` reports the supervised measurements needed before optimization.
+  `history` shows up to 50 recent rows while retaining all measurement evidence.
+  `init-measured` creates a separate measured ledger without overwriting files.
+
 ### Changed
 
 - Align adapter safety precedence, rubric wording and model-policy guidance
@@ -111,7 +132,8 @@ than a router of its own.
   with hidden acceptance tests, exact input-side billing from transcripts,
   task-paired bootstrap contrasts, and a replay of the protocol on the
   measured outcomes. Fast tier 0.66× frontier cost at equal acceptance;
-  protocol replay 24% below always-frontier; the distilled entry itself not
+  protocol replay 24% below always-frontier on execution alone
+  (9.30% including creation, corrected in 0.5.1); the distilled entry itself not
   significantly cheaper than a cold fast-tier attempt. Scope and limits in
   `RESULTS.md`; CI validates the fixture.
 - Claude Code plugin (`plugins/tierdecay`) and marketplace
@@ -373,7 +395,8 @@ Initial public release.
 
 [keepachangelog]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
-[unreleased]: https://github.com/alebgl77/tierdecay/compare/v0.5.0...HEAD
+[unreleased]: https://github.com/alebgl77/tierdecay/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/alebgl77/tierdecay/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/alebgl77/tierdecay/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/alebgl77/tierdecay/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/alebgl77/tierdecay/compare/v0.2.1...v0.3.0

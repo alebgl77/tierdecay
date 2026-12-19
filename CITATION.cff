@@ -14,8 +14,8 @@ authors:
     given-names: "Alexandre"
     alias: "alebgl77"
     website: "https://beguel.com/"
-version: 0.5.0
-date-released: "2026-10-01"
+version: 0.5.1
+date-released: "2026-12-20"
 license: MIT
 repository-code: "https://github.com/alebgl77/tierdecay"
 url: "https://github.com/alebgl77/tierdecay"

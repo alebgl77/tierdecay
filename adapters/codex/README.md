@@ -41,7 +41,7 @@ Generate the table from the engine: `tierdecay export --format codex`.
    project hook until you approve it; until then, integrity rests on the
    protocol and on VERIFY.
 3. **Put the CLI on PATH** for the MCP server:
-   `npm install -g github:alebgl77/tierdecay#v0.5.0`
+   `npm install -g github:alebgl77/tierdecay#v0.5.1`
    (or remove the `[mcp_servers.tierdecay]` table; the protocol works without it).
 4. Optional single-session tiers: copy `profiles/tierdecay-t*.config.toml` to
    `$CODEX_HOME` (default `~/.codex`) and run `codex --profile tierdecay-t1`.

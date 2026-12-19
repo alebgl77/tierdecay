@@ -15,13 +15,13 @@ function classRows(ledger, taskClass) {
 // Default route for a class with no request-specific facts (risk, criticality):
 // the same precedence as SPEC §2 — quarantine, live playbook, PRIORS.
 function defaultRoute(taskClass, ledger, playbook, epoch) {
-  const { entries, live, floor } = resolveClassState({ class: taskClass }, playbook);
+  const { entries, live, floor, guard } = resolveClassState({ class: taskClass }, playbook);
   const quarantined = entries.find((entry) => entry.status === 'quarantined') || null;
   const prior = ledger.priors.find((candidate) => candidate.class === taskClass) || null;
-  if (quarantined) return { tier: 'T3', action: 'refusal', source: 'quarantined', playbook: quarantined.id, floor };
+  if (quarantined) return { tier: guard.tier, action: guard.action, source: 'quarantined', playbook: quarantined.id, floor };
   if (live) {
     const decay = entryDecay(live, epoch);
-    if (live.risk === 3) return { tier: 'T3', action: 'safety', source: 'risk3', playbook: live.id, floor, decay };
+    if (guard) return { tier: guard.tier, action: guard.action, source: 'risk3', playbook: live.id, floor, decay };
     if (decay.recertify) return { tier: live.provenance, action: 'recertify', source: 'playbook', playbook: live.id, floor, decay };
     if (live.provenance === 'T1') return { tier: 'T1', action: 'exploit', source: 'playbook', playbook: live.id, floor, decay };
     const probe = NUMBER_TIER[TIER_NUMBER[live.provenance] - 1];

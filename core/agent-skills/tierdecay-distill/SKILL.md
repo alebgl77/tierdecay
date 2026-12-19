@@ -7,8 +7,8 @@ description: Close a task under the TierDecay protocol — append the ledger row
 
 Executors never write `.tierdecay/`. Run this after VERIFY, once per task.
 
-1. **Ledger row.** One row per task in `.tierdecay/ledger.md` (keep the last
-   50): `date | class | predicted | executed | outcome | esc | playbook`.
+1. **Ledger row.** Retain all measured rows. Use `tierdecay history` to see the last 50.
+   The legacy row is `date | class | predicted | executed | outcome | esc | playbook`.
    For a measured ledger, prefer
    `tierdecay observe --observation row.json --append .tierdecay/ledger.md`
    (validated, locked, atomic) or the MCP `tierdecay_record` tool when the
