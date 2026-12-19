@@ -12,6 +12,10 @@ on:
         description: Existing tag to release (vMAJOR.MINOR.PATCH)
         required: true
         type: string
+      commit:
+        description: Resolved commit shared by validation and publication
+        required: true
+        type: string
       verified:
         description: The caller already verified the tagged commit
         required: false
@@ -30,7 +34,7 @@ jobs:
     if: ${{ !inputs.verified }}
     uses: ./.github/workflows/ci.yml
     with:
-      checkout_ref: ${{ inputs.tag || github.sha }}
+      checkout_ref: ${{ inputs.commit || github.sha }}
     permissions:
       contents: read
 
@@ -45,7 +49,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          ref: ${{ inputs.tag || github.sha }}
+          ref: ${{ inputs.commit || github.sha }}
 
       - name: Validate tag and main ancestry
         run: |
@@ -54,7 +58,7 @@ jobs:
           [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
             || { echo "::error::tag '$tag' is not strict SemVer (expected vMAJOR.MINOR.PATCH)"; exit 1; }
           git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
-          tag_commit="$(git rev-parse "${tag}^{commit}")"
+          tag_commit="$(git rev-parse "refs/tags/${tag}^{commit}")"
           head_commit="$(git rev-parse HEAD)"
           [ "$tag_commit" = "$head_commit" ] \
             || { echo "::error::checked-out commit is not the commit referenced by $tag"; exit 1; }
@@ -131,7 +135,7 @@ jobs:
           # plus a CycloneDX SBOM covered by the same checksum file.
           ver="${TAG#v}"
           git archive --format=tar.gz --prefix="tierdecay-${ver}/" \
-            -o "tierdecay-${ver}.tar.gz" "${TAG}"
+            -o "tierdecay-${ver}.tar.gz" HEAD
           # SBOM tooling comes from the workflow's own commit, so backfilled
           # tags that predate scripts/sbom.js get the same SBOM format.
           git show "${GITHUB_SHA}:scripts/sbom.js" > "${RUNNER_TEMP}/sbom.js"
@@ -148,6 +152,7 @@ jobs:
           ver="${TAG#v}"
           # A backfilled older tag must not take the "Latest" badge.
           git fetch --tags --force origin
+          test "$(git rev-parse "refs/tags/${TAG}^{commit}")" = "$(git rev-parse HEAD)"
           highest="$(git tag -l 'v*' --sort=-v:refname | head -n 1)"
           latest=false
           [ "$highest" = "${TAG}" ] && latest=true
@@ -176,6 +181,7 @@ jobs:
           grep -Fxq "tierdecay-${ver}.cdx.json" <<< "$assets" \
             || { echo "::error::SBOM is missing"; exit 1; }
           git fetch --tags --force origin
+          test "$(git rev-parse "refs/tags/${TAG}^{commit}")" = "$(git rev-parse HEAD)"
           highest="$(git tag -l 'v*' --sort=-v:refname | head -n 1)"
           latest=false
           [ "$highest" = "${TAG}" ] && latest=true
