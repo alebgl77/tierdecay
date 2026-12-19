@@ -1,5 +1,6 @@
 # Benchmarks
 
+- [Pilot v2](pilot-v2/README.md) tests whether playbook creation pays for itself on two harder classes. The fixture is validated. Measured results are pending.
 - [`pilot-v1/`](pilot-v1/RESULTS.md) — real Opus and Sonnet executor runs on a
   controlled fixture repository with hidden acceptance tests. Small and
   scoped; read its limitations.
