@@ -63,9 +63,9 @@ jobs:
             if grep -Fxq "$tag" <<< "$releases"; then
               echo "${tag} already has a release."
             else
-              tagged="$(git rev-parse "${tag}^{commit}")"
-              git merge-base --is-ancestor "$tagged" origin/main
-              echo "Recheck ${tag} at ${tagged} before resuming publication."
+              sha="$(git rev-parse "refs/tags/${tag}^{commit}")"
+              git merge-base --is-ancestor "$sha" origin/main
+              echo "Recheck ${tag} at ${sha} before resuming publication."
               resume=true
             fi
           elif grep -q "^## \[${version}\] - " CHANGELOG.md; then
@@ -150,6 +150,7 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
+      commit: ${{ needs.plan.outputs.sha }}
       # On recovery the original tagged revision goes through full CI again.
       verified: ${{ needs.tag.result == 'success' }}
     permissions:
