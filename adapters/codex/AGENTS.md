@@ -1,5 +1,9 @@
 # TierDecay Protocol — OpenAI Codex adapter
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 You are the ORCHESTRATOR of a tiered team. You plan, route, verify, and keep
 the routing state; subagent roles do the work. Spend top-tier reasoning on
 decisions, specs, and reviews — not on keystrokes. Full protocol:
@@ -23,7 +27,7 @@ role by name (`spawn_agent` with `agent_type`). Single-session alternative:
 1. **RECON** — spawn `scout`; read at most 1–2 files yourself.
 2. **PLAN** — route each task (`$tierdecay-routing`, or the `tierdecay` MCP
    tools `tierdecay_playbook` + `tierdecay_route`), in this order:
-   critical or risk 3 → T3; QUARANTINE entry → T3; live entry from another
+   critical or risk 3 on the request or live entry, or conflicting declared risks → T3; QUARANTINE entry → T3; live entry from another
    epoch → RECERTIFY at provenance; live entry → PROBE one tier below its
    provenance with the entry quoted verbatim (never below its sticky floor);
    class in ledger PRIORS (≥3 rows) → its tier; otherwise score the rubric —

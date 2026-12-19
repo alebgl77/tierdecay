@@ -17,13 +17,14 @@ Status legend: ✅ shipped · 🚧 in progress · 🧭 planned · 🔬 research
 | ✅ 0.2.1 | 2026-09-03 | Production-safe | Four roles on two aliases; Ubuntu/macOS/Windows regressions; release readiness gate |
 | ✅ 0.3.0 | 2026-09-26 | Deterministic router | Zero-dependency advisor: shadow/optimize policies, bounded statistics, sequential replay |
 | ✅ 0.4.0 | 2026-10-01 | Evidence | Real-model pilot (36 graded runs), confidence-gated decay, recertification, effort axis, Claude Code plugin |
+| ✅ 0.5.1 | 2026-12-20 | Reliability | Class risk checks, history selection, collection planning, corrected pilot costs |
 | ✅ 0.5.0 | 2026-10-01 | Every agent, production Linux | Codex and Antigravity native adapters, MCP server, doctor, locked ledger append, OCI image, GitHub Action, SBOM, automated releases |
 
 Full detail: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Next
 
-### 🧭 0.6 — Pilot v2: where the playbook should matter (2026-Q4)
+### 🧭 0.6 — Pilot v2 on harder tasks
 
 - Task classes the fast tier **fails cold** — the regime pilot v1 did not
   reach — to measure when a distilled entry turns a failure into a pass.
@@ -33,29 +34,32 @@ Full detail: [`CHANGELOG.md`](CHANGELOG.md).
   rest on cross-tool data.
 - Hidden thinking tokens captured where the client exposes final usage.
 
-### 🧭 0.7 — Team posterior (2027-Q1)
+### 🧭 0.7 — Calibration and observability
+
+- `tierdecay calibrate`: propose an economic configuration from measured
+  rows, with a dry-run diff and no silent activation.
+- Export local aggregate metrics for Prometheus and Grafana.
+- Export ledger rows as OpenTelemetry GenAI spans (tier, model alias, effort,
+  cost, outcome) for existing Grafana / Tempo / Loki stacks.
+- A ready-made decay-curve dashboard: share of recurring classes at T1 over
+  time, cost per accepted task, quarantine rate.
+
+### 🧭 0.8 — Shared team history
 
 - `tierdecay merge`: conflict-free union of ledgers across branches and
   clones (rows keyed by `obs_id`, deterministic order), so a team learns once.
 - Playbook merge rules that never resurrect a quarantined entry.
 - Optional signed rows (who recorded what, with which binding epoch).
 
-### 🧭 0.8 — Observability (2027-Q2)
+### 🔬 0.9 — Policy evaluation
 
-- Export ledger rows as OpenTelemetry GenAI spans (tier, model alias, effort,
-  cost, outcome) for existing Grafana / Tempo / Loki stacks.
-- A ready-made decay-curve dashboard: share of recurring classes at T1 over
-  time, cost per accepted task, quarantine rate.
-
-### 🔬 0.9 — Calibration without hand tuning (2027)
-
-- `tierdecay calibrate`: propose an economic configuration from measured
-  rows, with a dry-run diff and no silent activation.
 - Sequential tests (e.g. SPRT) and Beta posteriors as an alternative to
   Hoeffding cells, evaluated with `bench` under permutations before adoption.
 
 ### 🧭 1.0 — Stable contracts (2027-H2)
 
+- Document a reproducible installation and a verified routing outcome in an
+  independently maintained project. Stars and citations alone are insufficient.
 - Versioned ledger/playbook schema with migration tooling and a
   compatibility promise.
 - MCP resources and prompts (brief templates, owed bookkeeping) next to the
@@ -64,7 +68,7 @@ Full detail: [`CHANGELOG.md`](CHANGELOG.md).
 ## Principles that do not change
 
 - Markdown state in git is the source of truth; the engine stays read-only
-  except for the locked, validated ledger append.
+  except for explicit measured ledger creation and the locked, validated ledger append.
 - Safety precedes optimization: quarantine on any failure, sticky floors,
   risk-3 never decays, `optimize` stays opt-in and fails closed.
 - No tier is bound to the cheapest model family.

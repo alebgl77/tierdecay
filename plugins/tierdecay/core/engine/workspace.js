@@ -4,7 +4,8 @@
 // and the MCP server so every entry point resolves state identically.
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseLedger, parsePlaybook } = require('./markdown');
+const { parseLedger, parsePlaybook, StateError } = require('./markdown');
+const { validateConfig } = require('./statistics');
 
 class UsageError extends Error {
   constructor(message) {
@@ -15,7 +16,8 @@ class UsageError extends Error {
 }
 
 // Non-native adapters keep state in .tierdecay/; the native Claude Code
-// adapter and plugin keep it in .claude/. Explicit paths always win.
+// adapter and plugin keep it in .claude/. A playbook alone can hold a
+// quarantine. Its presence is evidence of a layout even without a ledger.
 function statePaths(root, overrides = {}) {
   const base = path.resolve(root || process.cwd());
   const portable = {
@@ -28,13 +30,26 @@ function statePaths(root, overrides = {}) {
     ledger: path.join(base, '.claude', 'routing-ledger.md'),
     playbook: path.join(base, '.claude', 'skills', 'repo-playbook', 'SKILL.md')
   };
-  const chosen = !fs.existsSync(portable.ledger) && fs.existsSync(native.ledger) ? native : portable;
+  const present = (layout) => fs.existsSync(layout.ledger) || fs.existsSync(layout.playbook);
+  const hasNative = present(native);
+  if (hasNative && present(portable) && !(overrides.ledger && overrides.playbook)) {
+    throw new StateError('ambiguous routing history: found both .claude and .tierdecay state. Select one pair with --ledger and --playbook before routing');
+  }
+  const chosen = hasNative ? native : portable;
+  const ledger = overrides.ledger ? path.resolve(base, overrides.ledger) : chosen.ledger;
+  const playbook = overrides.playbook ? path.resolve(base, overrides.playbook) : chosen.playbook;
+  const same = (left, right) => path.relative(left, right) === '';
+  if ((same(ledger, native.ledger) && same(playbook, portable.playbook))
+      || (same(ledger, portable.ledger) && same(playbook, native.playbook))) {
+    throw new StateError('mixed routing history: --ledger and --playbook must belong to the same layout');
+  }
   return {
     root: base,
     layout: overrides.ledger || overrides.playbook ? 'explicit' : chosen.layout,
-    ledger: overrides.ledger ? path.resolve(base, overrides.ledger) : chosen.ledger,
-    playbook: overrides.playbook ? path.resolve(base, overrides.playbook) : chosen.playbook,
+    ledger,
+    playbook,
     config: overrides.config ? path.resolve(base, overrides.config) : path.join(base, '.tierdecay', 'router-config.json'),
+    explicitConfig: Boolean(overrides.config),
     models: path.join(base, '.tierdecay', 'MODELS.md')
   };
 }
@@ -57,14 +72,30 @@ function loadState(paths) {
   };
 }
 
-// Returns the parsed router configuration, or null when the file is absent.
+// An explicit path must resolve. Only the default location may be absent.
 function loadConfig(paths) {
-  if (!fs.existsSync(paths.config)) return null;
+  if (!paths.explicitConfig && !fs.existsSync(paths.config)) return null;
+  const source = readText(paths.config, 'router config');
+  let config;
   try {
-    return JSON.parse(fs.readFileSync(paths.config, 'utf8'));
+    config = JSON.parse(source);
   } catch (error) {
     throw new UsageError(`invalid JSON in ${paths.config}: ${error.message}`);
   }
+  return validateConfig(config);
 }
 
-module.exports = { UsageError, statePaths, loadState, loadConfig, readText };
+// Views may explicitly preview a different epoch. Otherwise use the same
+// active configuration as routing. Doctor passes the config it already read.
+function resolveEpoch(paths, explicitEpoch, config) {
+  const active = config === undefined ? loadConfig(paths) : config;
+  if (explicitEpoch !== undefined) {
+    if (typeof explicitEpoch !== 'string' || !explicitEpoch || /\s/.test(explicitEpoch)) {
+      throw new UsageError('epoch must be a non-empty token');
+    }
+    return explicitEpoch;
+  }
+  return active?.enabled ? active.bindingEpoch : undefined;
+}
+
+module.exports = { UsageError, statePaths, loadState, loadConfig, readText, resolveEpoch };

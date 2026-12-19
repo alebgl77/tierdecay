@@ -40,6 +40,18 @@
 
 ---
 
+## Try a decision in one minute
+
+From a checkout with Node.js 18 or later, run this example without an API key.
+
+```bash
+node bin/tierdecay.js route --request tests/fixtures/golden-request.json --ledger tests/fixtures/legacy-ledger.md --playbook tests/fixtures/legacy-playbook.md
+```
+
+The example proposes a T1 trial for `add-adapter-cli` using entry `PB-1`.
+A trial is a recommendation. A permanent downgrade requires verified results.
+[Install for your client](#quick-start) · [Plan a measured rollout](docs/COLLECTION.md) · [Read the pilot results](benchmarks/pilot-v1/RESULTS.md)
+
 ## The problem
 
 Model routing is now built in: Cursor's router picks a model per request,
@@ -69,8 +81,10 @@ per-class routes the router can follow.
 <img src="docs/diagrams/architecture.svg" alt="Reference architecture: six agent clients reach integration surfaces (context files, Agent Skills, native roles, MCP server, CLI, Claude Code plugin), which call one deterministic engine (route, decay gate, export, status/doctor, bench/replay, observe) over versioned Markdown state; operations layer with OCI image, GitHub Action and tagged releases" width="920" />
 </div>
 
-The same ledger and playbook drive every client; what changes is how each
-tool is told. Where a tool has native subagents, TierDecay binds its tiers to
+Use one ledger and playbook for all clients. If native and portable histories
+coexist, select the same pair with `--ledger` and `--playbook` for CLI and MCP.
+Review both histories for restrictions before choosing. Align the paths in
+your client instructions as well. Where a tool has native subagents, TierDecay binds its tiers to
 them; everywhere else it falls back to phases in one conversation.
 
 | Client | Tier binding | Delegation | Shared skills | State-write guard | MCP advisor | Install |
@@ -118,7 +132,7 @@ distribution, and only as fast as the evidence allows.
 
 ```mermaid
 flowchart TD
-    A([New task]) --> S{Critical or risk 3?}
+    A([New task]) --> S{Critical, risk 3 or risk mismatch?}
     S -- yes --> X[T3 safety]
     S -- no --> Q{Class quarantined?}
     Q -- yes --> X
@@ -200,34 +214,22 @@ when `C_distill = 0`. If `Δ = 0`, equality holds for every `n` when
 
 ### Measured: pilot v1
 
-[`benchmarks/pilot-v1`](benchmarks/pilot-v1/RESULTS.md) ran 36 real executor
-runs (Opus and Sonnet) on a controlled fixture with hidden acceptance tests:
-three recurring classes, three instances each, plus three distillation runs.
-This is a small controlled pilot; the protocol result below is a replay of its
-recorded outcomes, not an observed production-workload saving.
+**The fast model passed all nine tasks without a playbook.** All 36 graded
+runs passed on one controlled fixture. The three classes had two reuses
+each, enough for six probes and **zero permanent tier changes**.
 
-| Route | Accepted | Cost per task (warm cache) |
-|---|---|---|
-| always frontier (`opus`) | 9 / 9 | 0.180 USD |
-| always fast tier (`sonnet`) | 15 / 15 | 0.117 USD |
-| TierDecay probe (`sonnet` + distilled entry) | 12 / 12 | 0.111 USD |
+| Strategy | Estimated warm-cache USD for nine tasks |
+|---|---:|
+| Always fast, no entries | 1.0615235 |
+| Frontier first, then fast without entries | 1.2490165 |
+| TierDecay replay including three entries | 1.4651660 |
+| Always frontier | 1.6153340 |
 
-Two comparisons answer different questions:
-
-- **Fast tier without a playbook vs frontier:** **0.66×** warm-cache cost per
-  task (task-paired 95% interval 0.63–0.69; nine tasks), with all attempts accepted.
-- **Protocol replay vs always-frontier:** **24%** lower modeled cost on those
-  recorded outcomes, including distillation. The rubric selects the first
-  instance's tier and later instances are probed. This does not establish an
-  advantage over always-fast or a native router.
-
-The distilled entry itself added no significant saving over a cold fast-tier
-attempt (0.97×, interval 0.90–1.05); 11 of 12 probes flagged
-a step of it as inaccurate or inapplicable. Read: on classes the cheap tier can
-already do, the value is the *routing*; the playbook matters where the cheap
-tier fails without it — a regime this pilot did not reach. One fixture, small
-n, one author: the [limitations](benchmarks/pilot-v1/RESULTS.md#limitations)
-are spelled out.
+The replay cost **9.30% less than always frontier** and **38.02% more than
+always fast**. Creating the entries cost 0.236746 USD on top of 1.228420 USD
+for execution. Holding the model sequence fixed, adding entries increased
+cost by **17.31%**. These estimates cover the recorded fixture only.
+[Reproduce the accounting and inspect the limitations](benchmarks/pilot-v1/RESULTS.md).
 
 ### Illustration
 
@@ -250,18 +252,21 @@ realized cumulative cost above the table.
 <img src="docs/diagrams/economics.svg" alt="Illustrative cumulative costs over five tasks: static 1 to 5 units; TierDecay 1.1 to 1.9 units, assuming every cheaper reuse succeeds. Not benchmark evidence." width="920" />
 </div>
 
-Health metric: the `executed` column of your ledger should drift toward T1
-over time for recurring classes. **That drift is the product.**
+Track total cost per accepted task, including failed attempts, verification
+and playbook creation. Compare acceptance and incident rates at the same time.
+A larger share of T1 executions alone cannot establish savings.
 
 ## Deterministic engine, CLI, and MCP server
 
 An optional local Node.js engine reads the same Markdown ledger and playbook.
 No runtime dependencies, network calls, or daemon. Routing decisions use no
-clock or random source. The only learned-state write is a validated, locked,
-atomic ledger append; lock expiry uses wall-clock time. Skills export writes
+clock or random source. Existing ledgers change only through a validated, locked,
+atomic append. `init-measured` creates a separate file. Lock expiry uses wall-clock time. Skills export writes
 derived files and removes its stale generated instructions.
 
 ```bash
+tierdecay history --limit 20        # recent tasks without removing older evidence
+tierdecay collect --request task.json  # inspect coverage under an active configuration
 tierdecay status                    # per class: route, hits vs. required, what the orchestrator owes
 tierdecay doctor                    # health gate for CI: parse, cap, permissions, epochs; exit 1 on failure
 tierdecay export --format codex     # routing table per client: claude | codex | antigravity | cursor | json
@@ -273,7 +278,7 @@ tierdecay mcp                       # the same logic as MCP tools over stdio (re
 ```
 
 (`node bin/tierdecay.js …` from a checkout; `npm install -g
-github:alebgl77/tierdecay#v0.5.0` or the Claude Code plugin puts `tierdecay`
+github:alebgl77/tierdecay#v0.5.1` or the Claude Code plugin puts `tierdecay`
 on the PATH.) The MCP server exposes `tierdecay_route`, `tierdecay_rubric`,
 `tierdecay_playbook`, `tierdecay_status`, `tierdecay_export`,
 `tierdecay_doctor`, and `tierdecay_validate_observation`;
@@ -304,7 +309,7 @@ fails if the SVGs drift from the generator.
 
 | Need | What ships |
 |---|---|
-| CI gate | [`action.yml`](action.yml): `uses: alebgl77/tierdecay@v0.5.0` runs `doctor`, writes a job summary, fails the step on any failing check |
+| CI gate | [`action.yml`](action.yml): `uses: alebgl77/tierdecay@v0.5.1` runs `doctor`, writes a job summary, fails the step on any failing check |
 | Containers | [`Dockerfile`](Dockerfile): distroless `nonroot`, base images pinned by digest, runs with `--read-only --network none` |
 | Concurrency | ledger appends take an exclusive lock, re-validate, `fsync`, and rename; stale locks are broken after 30 s |
 | Supply chain | releases are cut by CI from a tag on `main` after the full matrix passes; archive + CycloneDX SBOM + `SHA256SUMS` |
@@ -507,7 +512,8 @@ Skills for the router you already use.
 
 | Version | Date | Highlights |
 |---|---|---|
-| **0.5.0** | 2026-10-01 | Codex and Antigravity native adapters, shared Agent Skills, MCP server (2026-07-28 + legacy), `doctor`, locked ledger append, OCI image, GitHub Action, SBOM, automated tagged releases, engineering diagrams |
+| **0.5.1** | 2026-12-20 | Class risk checks, explicit history selection, epoch-aware views, measured collection and corrected pilot accounting |
+| 0.5.0 | 2026-10-01 | Codex and Antigravity native adapters, shared Agent Skills, MCP server (2026-07-28 + legacy), `doctor`, locked ledger append, OCI image, GitHub Action, SBOM, automated tagged releases, engineering diagrams |
 | 0.4.0 | 2026-10-01 | Real-model pilot (36 graded runs), confidence-gated decay, recertification, effort axis, Claude Code plugin |
 | 0.3.0 | 2026-09-26 | Deterministic zero-dependency router: shadow/optimize, bounded statistics, sequential replay |
 | 0.2.1 | 2026-09-03 | Four roles on two aliases, cross-OS regressions, release readiness gate |
@@ -537,6 +543,6 @@ Built and maintained by **[Alexandre Beguel](https://github.com/alebgl77)**, Age
 
 <div align="center">
 
-**If your ledger drifted toward the cheap tier this week, TierDecay did its job.**
+**What did your last ten accepted tasks cost, including retries?**
 
 </div>

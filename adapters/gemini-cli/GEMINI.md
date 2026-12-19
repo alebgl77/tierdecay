@@ -1,5 +1,9 @@
 # TierDecay Protocol — Gemini CLI adapter
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 State files: `.tierdecay/ledger.md`, `.tierdecay/playbook.md`.
 This file mirrors the universal adapter with Gemini-native tier mapping.
 
@@ -14,7 +18,7 @@ failures and escalations.
 
 ## Phases (constraints are binding)
 1. **RECON** — read-only mapping, ≤400 words: files, symbols, conventions, risks.
-2. **PLAN** — route BEFORE coding: critical work, risk 3, or any class
+2. **PLAN** — route BEFORE coding: critical work, risk 3 on the request or live entry, conflicting declared risks, or any class
    QUARANTINE entry → T3. Else an epoch change → RECERTIFY at provenance.
    Else live playbook → PROBE one tier below provenance, respecting its floor;
    else ledger PRIORS → empirical tier at or above the floor; otherwise score

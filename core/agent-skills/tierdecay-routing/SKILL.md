@@ -5,6 +5,10 @@ description: Route a coding task to the tier this repository has earned for its 
 
 # TierDecay routing
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 Tiers are roles: **T3** frontier planning, architecture, review of critical
 diffs · **T2** heavy execution (refactors, concurrency, migrations, perf) ·
 **T1** standard execution (specced features, tests, docs) · **T0** read-only
@@ -16,7 +20,8 @@ Prefer the `tierdecay` MCP tools when the client exposes them
 (`tierdecay_playbook`, then `tierdecay_route`); otherwise apply the same order
 by hand from `.tierdecay/ledger.md` and `.tierdecay/playbook.md`:
 
-1. Critical work (security, money, irreversible) or risk 3 → **T3**.
+1. Critical work, risk 3 on either the request or the live entry, or a
+   mismatch between explicit risks → **T3**, even if no entry was quoted.
 2. Class has a QUARANTINE entry → **T3**, revise the entry first.
 3. Live entry with an `epoch:` other than the current binding epoch →
    **RECERTIFY** at the entry's provenance tier, entry quoted.

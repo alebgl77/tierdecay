@@ -1,5 +1,9 @@
 # TierDecay — Core Specification (tool-agnostic)
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 Every adapter implements this spec. Vocabulary: **orchestrator** (highest
 tier, plans/routes/verifies), **executors** (do the work), **ledger** and
 **playbook** (the two state files). Default paths for non-native adapters:
@@ -28,11 +32,13 @@ changing any model or effort starts a new epoch.
 1. **RECON** — T0 maps the terrain (recon report ≤400 words); the orchestrator
    never explores raw.
 2. **PLAN** — decompose into tasks. Route each task, in this order:
-   - critical work or risk 3 → **T3**, regardless of learned defaults;
+   - critical work or risk 3 in the request or live class → **T3** even
+     without an entry ID. Conflicting explicit risks also hold at T3.
    - class has any **QUARANTINE** entry → **T3**, revise before reuse;
    - class has a live **playbook** entry whose `epoch:` differs from the
      current binding epoch → **RECERTIFY**: run at the entry's provenance tier,
-     entry quoted; a pass adopts the new epoch with hits reset to 0;
+     entry quoted. Without the entry ID hold at T3. A verified pass with
+     the entry adopts the new epoch with hits reset to 0;
    - class has a live **playbook** entry (not quarantined, floor not reached)
      → **PROBE** one tier below the entry's provenance, entry quoted in the
      brief. **A live entry outranks PRIORS** so decay keeps iterating;
@@ -71,7 +77,8 @@ Mark critical work explicitly so the T3 safety gate runs before learned routes.
 - **Class signature**: 2–4 hyphenated tokens, `verb-object-surface`. Reuse
   existing signatures before minting new ones.
 - **Ledger row** (every task): `date | class | predicted | executed | outcome
-  | esc | playbook` (keep the last 50 rows). A deliberately migrated measured
+  | esc | playbook`. Use `history` for the latest 50 rows and retain the full
+  measured log on disk. A deliberately migrated measured
   ledger adds all of `obs_id | resource_cost | failures | incident_loss | risk
   | epoch`; never mix partial measured rows into either layout. At ≥3 rows a class enters PRIORS;
   the posterior overrides the rubric in both directions (2 escalations raise a
@@ -118,8 +125,9 @@ net savings depend on fully loaded costs, including failures and escalations.
 
 `bin/tierdecay.js` is the reference, zero-runtime-dependency advisor. Markdown
 remains authoritative; the engine is read-only except for one write path the
-orchestrator invokes, `observe --append`, which validates a row and inserts it
-into the ledger under a lock, atomically. `doctor` checks the state's health
+orchestrator invokes on existing state, `observe --append`, which validates a row and inserts it
+into the ledger under a lock, atomically. `init-measured` creates a new file
+only. `collect` plans supervised sampling. `doctor` checks the state's health
 for CI; `mcp` serves the same functions to any MCP client (read-only unless
 explicitly started with `--allow-ledger-append true`). `status` lists each class's route and the
 bookkeeping the orchestrator owes (decay due, recertification, missing PRIORS);

@@ -32,11 +32,16 @@ function passRateLowerBound(hits) {
   return hits === 0 ? 0 : DECAY_ALPHA ** (1 / hits);
 }
 
+function needsRecertification(entry, epoch) {
+  return entry.status === 'live' && entry.risk !== 3
+    && Boolean(epoch && entry.bindingEpoch && entry.bindingEpoch !== epoch);
+}
+
 // Decay status of one live entry under the current binding epoch.
 function entryDecay(entry, epoch) {
   const risk = entry.risk === null || entry.risk === undefined ? DEFAULT_ENTRY_RISK : entry.risk;
   const required = REQUIRED_HITS[risk];
-  const recertify = Boolean(epoch && entry.bindingEpoch && entry.bindingEpoch !== epoch);
+  const recertify = needsRecertification(entry, epoch);
   const probeTier = Number(entry.provenance[1]) - 1;
   // No lower probe exists at the T1 execution floor or below a sticky floor.
   const atFloor = probeTier < 1 || Boolean(entry.floor && probeTier < Number(entry.floor[1]));
@@ -52,4 +57,4 @@ function entryDecay(entry, epoch) {
   };
 }
 
-module.exports = { DECAY_ALPHA, PASS_RATE_FLOOR, DEFAULT_ENTRY_RISK, REQUIRED_HITS, requiredHits, passRateLowerBound, entryDecay };
+module.exports = { DECAY_ALPHA, PASS_RATE_FLOOR, DEFAULT_ENTRY_RISK, REQUIRED_HITS, requiredHits, passRateLowerBound, needsRecertification, entryDecay };

@@ -35,7 +35,7 @@ model names in subagent frontmatter, edit `model:` and record the binding in
 ## After installing
 
 1. **Put the CLI on PATH** for the MCP server:
-   `npm install -g github:alebgl77/tierdecay#v0.5.0`. If Antigravity does not
+   `npm install -g github:alebgl77/tierdecay#v0.5.1`. If Antigravity does not
    inherit your shell `PATH`, replace `"command": "tierdecay"` in
    `.agents/mcp_config.json` with the absolute path (`command -v tierdecay`).
    Without the CLI, delete the file: the rule and skills work on their own.

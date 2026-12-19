@@ -88,7 +88,7 @@
 <line x1="1270" y1="952" x2="1270" y2="984" stroke="#2B3A4A" stroke-width="0.8"/>
 <line x1="1370" y1="952" x2="1370" y2="984" stroke="#2B3A4A" stroke-width="0.8"/>
 <text x="1270" y="939.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#1F2D3D" text-anchor="middle" dominant-baseline="central">Reference architecture</text>
-<text x="1175" y="968.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#1F2D3D" text-anchor="middle" dominant-baseline="central">TierDecay v0.5.0</text>
+<text x="1175" y="968.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#1F2D3D" text-anchor="middle" dominant-baseline="central">TierDecay v0.5.1</text>
 <text x="1320" y="968.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#1F2D3D" text-anchor="middle" dominant-baseline="central">Rev. 2026-11</text>
 <text x="1415" y="968.0" font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#1F2D3D" text-anchor="middle" dominant-baseline="central">Sheet 1 / 3</text>
 </g>

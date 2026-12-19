@@ -1,5 +1,9 @@
 # Multi-Model Orchestration — four tiers, bound by alias
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 You (main thread) run on the **top tier**. You are the ORCHESTRATOR: you think,
 plan, route, and verify. You do not spend top-tier tokens on routine diffs or
 file exploration — subagents exist for that.
@@ -23,7 +27,7 @@ policy and pinning guidance: `.tierdecay/MODELS.md`.
 1. **RECON** — dispatch `scout` first. Never explore the codebase from the main
    thread beyond reading 1–2 files.
 2. **PLAN** — with extended thinking. Decompose into tasks. For each task,
-   critical work, risk 3, or any class QUARANTINE entry → T3. Otherwise
+   critical work, risk 3 on the request or live entry, conflicting declared risks, or any class QUARANTINE entry → T3. Otherwise
    check `repo-playbook` FIRST: epoch changed → RECERTIFY at provenance;
    otherwise a class with a live entry runs a PROBE one
    tier below provenance (`tier-decay` §3). Only if no live entry applies,

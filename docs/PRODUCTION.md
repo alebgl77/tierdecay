@@ -10,7 +10,7 @@ cannot corrupt the ledger, and upgrades are verifiable. This guide covers each.
 | Option | When | Command |
 |---|---|---|
 | Verified release archive | servers, golden images | download `tierdecay-<v>.tar.gz`, `tierdecay-<v>.cdx.json`, `SHA256SUMS` from the release; `sha256sum -c SHA256SUMS`; extract to `/opt/tierdecay` |
-| npm from the tagged Git ref | developer machines | `npm install -g github:alebgl77/tierdecay#v0.5.0` |
+| npm from the tagged Git ref | developer machines | `npm install -g github:alebgl77/tierdecay#v0.5.1` |
 | OCI image | CI runners, sandboxes, agents in containers | `docker build -t tierdecay .` (distroless, `nonroot`, base images pinned by digest) |
 | Claude Code plugin | Claude Code users | `/plugin marketplace add alebgl77/tierdecay` then `/plugin install tierdecay@tierdecay` |
 
@@ -30,7 +30,7 @@ adapter files into the repository you run it from.
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: alebgl77/tierdecay@v0.5.0
+- uses: alebgl77/tierdecay@v0.5.1
   with:
     root: .
     epoch: my-bindings-2026-10   # optional: enables recertification checks
@@ -53,7 +53,11 @@ docker run --rm --read-only --network none -v "$PWD:/work:ro" tierdecay doctor
 
 ## 3. Concurrency and integrity
 
-- **One write path.** The engine never writes the ledger or playbook except
+- **Preserve measurements.** Use `init-measured` to create a new ledger.
+  Keep the original file and check [collection coverage](COLLECTION.md).
+  To select one history when both layouts exist, pass a matching pair of
+  paths to `--ledger` and `--playbook` on all clients.
+- **One append path.** The engine never edits an existing ledger or playbook except
   through `tierdecay observe --append LEDGER` (or the MCP `tierdecay_record`
   tool when explicitly enabled). It validates the row, takes an exclusive lock
   file (`<ledger>.lock`, `O_CREAT|O_EXCL`), re-reads and re-validates the whole

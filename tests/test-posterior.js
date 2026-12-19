@@ -287,16 +287,20 @@ test('fenced entry examples are documentation, not entries', () => {
 
 // --------------------------------------------------------------- pilot record
 
-test('pilot-v1 replay reproduces the documented protocol saving', () => {
+test('ordered pilot-v1 bench reproduces execution costs before separate distillation charges', () => {
   const pilot = path.join(ROOT, 'benchmarks/pilot-v1');
   const result = cli(['bench', '--scenario', path.join(pilot, 'data/scenarios.jsonl'), '--ledger', path.join(pilot, 'state/ledger.md'),
-    '--playbook', path.join(pilot, 'state/playbook.md'), '--config', path.join(pilot, 'pilot-v1.config.json'), '--permutations', '20', '--seed', '7']);
+    '--playbook', path.join(pilot, 'state/playbook.md'), '--config', path.join(pilot, 'pilot-v1.config.json'), '--permutations', '1']);
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout);
-  const saving = (report.policies.protocol.savingsVsStaticT3 * 100).toFixed(1);
-  const results = fs.readFileSync(path.join(pilot, 'RESULTS.md'), 'utf8');
-  assert.ok(results.includes(`${saving}%`), `RESULTS.md must document the replayed saving ${saving}%`);
   const summary = JSON.parse(fs.readFileSync(path.join(pilot, 'data/summary.json'), 'utf8'));
+  const { warm } = summary.accounting;
+  assert.equal(report.policies.protocol.resourceCost.mean, 1228.42);
+  assert.equal(Number((report.policies.protocol.resourceCost.mean / 1000).toFixed(7)), warm.execution);
+  assert.equal(report.policies.protocol.decays.mean, 0);
+  assert.equal(report.policies.protocol.probes.mean, 6);
+  assert.equal(warm.protocol, 1.465166);
+  assert.equal(warm.savingVsFrontierPct, 9.2964);
   assert.equal(summary.runs, 36);
   assert.equal(summary.arms.t1pb.accepted, summary.arms.t1pb.runs);
 });

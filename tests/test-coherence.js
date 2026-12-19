@@ -132,4 +132,20 @@ test('quarantine removes generated skill instructions but preserves added files'
   assert.equal(fs.readFileSync(path.join(dir, 'notes.txt'), 'utf8'), 'keep this');
 });
 
+// Run these isolated checks in the same operating-system matrix as the CLI.
+for (const suite of ['class-risk', 'workspace-consistency', 'collection', 'pilot-accounting']) {
+  test(suite, () => {
+    const result = spawnSync(process.execPath, [path.join(__dirname, `test-${suite}.js`)], { encoding: 'utf8' });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+}
+test('the distribution CLI is executable directly on Linux', () => {
+  if (process.platform !== 'linux') return;
+  const result = spawnSync(path.join(ROOT, 'bin', 'tierdecay.js'), ['--version'], { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), require('../package.json').version);
+});
+
 console.log(`1..${count}`);

@@ -10,15 +10,19 @@ const { exportPosterior, FORMATS } = require('../core/engine/export');
 const { bench } = require('../core/engine/bench');
 const { doctor } = require('../core/engine/doctor');
 const { validateObservation, appendObservation } = require('../core/engine/observation');
-const { statePaths, loadState, loadConfig } = require('../core/engine/workspace');
+const { statePaths, loadState, loadConfig, resolveEpoch, readText } = require('../core/engine/workspace');
 const { VERSION } = require('../core/engine/version');
+const { validateConfig } = require('../core/engine/statistics');
 
 const COMMANDS = {
   route: ['request', 'ledger', 'playbook', 'config', 'policy', 'root'],
   observe: ['observation', 'append'],
   replay: ['scenario', 'ledger', 'playbook', 'config', 'policy', 'root'],
-  status: ['ledger', 'playbook', 'epoch', 'root'],
-  export: ['format', 'out', 'ledger', 'playbook', 'epoch', 'root'],
+  status: ['ledger', 'playbook', 'config', 'epoch', 'root'],
+  export: ['format', 'out', 'ledger', 'playbook', 'config', 'epoch', 'root'],
+  collect: ['request', 'ledger', 'playbook', 'config', 'root'],
+  history: ['limit', 'ledger', 'playbook', 'root'],
+  'init-measured': ['ledger', 'out'],
   bench: ['scenario', 'ledger', 'playbook', 'config', 'permutations', 'seed', 'root'],
   doctor: ['ledger', 'playbook', 'config', 'epoch', 'root'],
   mcp: ['ledger', 'playbook', 'config', 'root', 'allow-ledger-append'],
@@ -33,6 +37,9 @@ Usage:
   tierdecay status [--epoch EPOCH] [STATE]
   tierdecay export --format ${FORMATS.join('|')} [--out DIR] [--epoch EPOCH] [STATE]
   tierdecay observe --observation FILE [--append LEDGER]
+  tierdecay init-measured --out NEW_FILE [--ledger LEGACY_FILE]
+  tierdecay collect [--request FILE] [STATE]
+  tierdecay history [--limit N] [--root DIR] [--ledger FILE --playbook FILE]
   tierdecay replay --scenario FILE --config FILE [--policy shadow|optimize] [STATE]
   tierdecay bench --scenario FILE --config FILE [--permutations N] [--seed S] [STATE]
   tierdecay doctor [--epoch EPOCH] [STATE]
@@ -43,7 +50,8 @@ Usage:
 STATE: [--root DIR] [--ledger FILE] [--playbook FILE] [--config FILE]. Defaults resolve
 from --root (default: cwd): .tierdecay/{ledger.md,playbook.md,router-config.json}, or the
 native .claude/routing-ledger.md and .claude/skills/repo-playbook/SKILL.md when only those
-exist. FILE may be - for stdin (once).
+exist. If both layouts exist, specify both --ledger and --playbook.
+Use - once for a JSON input or for a ledger or playbook read from stdin.
 
 Output is canonical JSON without timestamps; observe prints one validated Markdown row
 (--append inserts it into a measured ledger atomically under a lock); export
@@ -112,8 +120,11 @@ function where(options) {
   return statePaths(options.root, { ledger: options.ledger, playbook: options.playbook, config: options.config });
 }
 
-function stateOf(options) {
-  const paths = where(options);
+function activeConfig(options, paths) {
+  return options.config === '-' ? validateConfig(json('-')) : loadConfig(paths);
+}
+
+function stateOf(options, paths) {
   if (options.ledger === '-' || options.playbook === '-') {
     const playbookText = options.playbook === '-' ? read('-') : fs.readFileSync(paths.playbook, 'utf8');
     const { parseLedger, parsePlaybook } = require('../core/engine/markdown');
@@ -137,7 +148,8 @@ _tierdecay() {
     --policy) COMPREPLY=( $(compgen -W "legacy shadow optimize" -- "$cur") ); return ;;
     --shell) COMPREPLY=( $(compgen -W "bash" -- "$cur") ); return ;;
     --allow-ledger-append) COMPREPLY=( $(compgen -W "true false" -- "$cur") ); return ;;
-    --out|--root) COMPREPLY=( $(compgen -d -- "$cur") ); return ;;
+    --root) COMPREPLY=( $(compgen -d -- "$cur") ); return ;;
+    --out) COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
     --request|--ledger|--playbook|--config|--scenario|--observation|--append)
       COMPREPLY=( $(compgen -f -- "$cur") ); return ;;
   esac
@@ -164,6 +176,12 @@ function main(argv) {
     process.stdout.write(BASH_COMPLETION);
     return;
   }
+  if (command === 'init-measured') {
+    if (!options.out || options.out === '-' || options.ledger === '-') throw fail('init-measured requires file paths and a new --out file');
+    const { initMeasured } = require('../core/engine/collection');
+    output(initMeasured({ out: options.out, source: options.ledger }));
+    return;
+  }
   if (command === 'observe') {
     const observation = json(options.observation);
     if (options.append) output(appendObservation(options.append, observation));
@@ -187,29 +205,41 @@ function main(argv) {
   }
 
   const paths = where(options);
-  const { ledger, playbook, playbookText } = stateOf(options);
-  if (command === 'status') {
-    output(status({ ledger, playbook, epoch: options.epoch }));
+  if (command === 'history') {
+    const { recentHistory } = require('../core/engine/collection');
+    const ledgerText = options.ledger === '-' ? read('-') : readText(paths.ledger, 'ledger');
+    const view = recentHistory({ ledgerText, limit: integer(options.limit, 'limit') });
+    process.stdout.write(stableStringify(view) + '\n');
+    return;
+  }
+  const { ledger, playbook, playbookText } = stateOf(options, paths);
+  const viewEpoch = () => resolveEpoch(paths, options.epoch, options.config === '-' ? activeConfig(options, paths) : undefined);
+  if (command === 'collect') {
+    const { collectionPlan } = require('../core/engine/collection');
+    const config = activeConfig(options, paths);
+    const request = options.request === undefined ? undefined : json(options.request);
+    output(collectionPlan({ ledger, playbook, config, request }));
+  } else if (command === 'status') {
+    output(status({ ledger, playbook, epoch: viewEpoch() }));
   } else if (command === 'export') {
     if (!options.format) throw fail('export requires --format');
     if (options.out && options.format !== 'skills') throw fail('--out is only valid with --format skills');
-    const result = exportPosterior({ ledger, playbook, playbookText, epoch: options.epoch, format: options.format, out: options.out });
+    const result = exportPosterior({ ledger, playbook, playbookText, epoch: viewEpoch(), format: options.format, out: options.out });
     if (result.kind === 'json') output(result.value);
     else process.stdout.write(result.value);
   } else if (command === 'bench') {
     output(bench({
-      jsonl: read(options.scenario), ledger, playbook, config: json(options.config || paths.config),
+      jsonl: read(options.scenario), ledger, playbook, config: json(options.config === '-' ? '-' : paths.config),
       permutations: integer(options.permutations, 'permutations') ?? 20,
       seed: integer(options.seed, 'seed') ?? 1
     }));
   } else if (command === 'route') {
-    const suppliedConfig = options.policy === 'legacy' ? null
-      : options.config ? json(options.config) : loadConfig(paths);
+    const suppliedConfig = options.policy === 'legacy' ? null : activeConfig(options, paths);
     const policy = options.policy || (suppliedConfig ? 'shadow' : 'legacy');
     const config = policy === 'legacy' ? null : suppliedConfig;
     output(route({ request: json(options.request), ledger, playbook, config, policy }));
   } else {
-    output(replay({ jsonl: read(options.scenario), ledger, playbook, config: json(options.config || paths.config), policy: options.policy || 'shadow' }));
+    output(replay({ jsonl: read(options.scenario), ledger, playbook, config: json(options.config === '-' ? '-' : paths.config), policy: options.policy || 'shadow' }));
   }
 }
 

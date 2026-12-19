@@ -6,6 +6,12 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="${CLAUDE_PROJECT_DIR:-$PWD}"
 
+if [ -e "$project/.tierdecay/ledger.md" ] || [ -e "$project/.tierdecay/playbook.md" ]; then
+  printf '%s\n' 'Portable TierDecay state detected. The plugin uses .claude/.' \
+    'Choose a single history before initializing. No state was changed.' >&2
+  exit 3
+fi
+
 seed() { # seed <template> <destination relative to the project>
   local source="$root/templates/$1"
   local target="$project/$2"

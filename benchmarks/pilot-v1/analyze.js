@@ -6,12 +6,16 @@
 // file built from the measured potential outcomes.
 const fs = require('node:fs');
 const path = require('node:path');
+const assert = require('node:assert/strict');
+const { parseLedger, parsePlaybook } = require('../../core/engine/markdown');
+const { validatePilot, replayPilot, costs } = require('./accounting');
 
 const here = __dirname;
 const data = path.join(here, 'data');
 const rows = fs.readFileSync(path.join(data, 'results.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
 const distill = fs.readFileSync(path.join(data, 'distill.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
 const tasks = JSON.parse(fs.readFileSync(path.join(here, 'tasks.json'), 'utf8'));
+validatePilot(tasks, rows, distill);
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -68,7 +72,7 @@ for (const arm of ['t3cold', 't1cold', 't1pb']) {
   };
 }
 
-const all = Object.keys(tasks.tasks);
+const all = Object.values(tasks.classes).flat();
 const reuse = all.filter((id) => !id.endsWith('1'));
 const warm = (r) => r.usage.usdWarm;
 const contrasts = {
@@ -79,24 +83,26 @@ const contrasts = {
 };
 
 const distillWarm = mean(distill.map((d) => d.usage.usdWarm));
-const cHi = contrasts.sonnetPlaybookVsOpusCold_reuseTasks.meanB;
-const cLo = contrasts.sonnetPlaybookVsOpusCold_reuseTasks.meanA;
-const cCold = contrasts.sonnetPlaybookVsSonnetCold_reuseTasks.meanB;
+const reuseMean = arm => mean(reuse.map(id => mean(rows.filter(r => r.task === id && r.arm === arm).map(warm))));
+const cHi = reuseMean('t3cold');
+const cLo = reuseMean('t1pb');
+const cCold = reuseMean('t1cold');
 const breakEven = (cDistill, delta) => (delta > 0 ? { weak: Math.ceil(cDistill / delta), strict: Math.floor(cDistill / delta) + 1 } : null);
 const economics = {
   unit: 'USD per task, warm-cache',
   C_distill: round(distillWarm),
-  vsStaticFrontier: { C_hi: cHi, C_lo: cLo, delta: round(cHi - cLo), breakEvenReuses: breakEven(distillWarm, cHi - cLo) },
-  vsStaticCheapTier: { C_hi: cCold, C_lo: cLo, delta: round(cCold - cLo), breakEvenReuses: breakEven(distillWarm, cCold - cLo) }
+  vsStaticFrontier: { C_hi: round(cHi), C_lo: round(cLo), delta: round(cHi - cLo), breakEvenReuses: breakEven(distillWarm, cHi - cLo) },
+  vsSwitchWithoutEntry: { C_hi: round(cCold), C_lo: round(cLo), delta: round(cCold - cLo), breakEvenReuses: breakEven(distillWarm, cCold - cLo) }
 };
 
 // Potential-outcome scenarios for `tierdecay replay`/`bench`: one line per
 // task instance; T1 = mean Sonnet+playbook (instances 2-3) or Sonnet cold
 // (instance 1), T2 = T3 = mean Opus cold (the native binding maps both to
-// `opus`). Costs in milli-USD, warm-cache.
-const scenarios = all.map((id, index) => {
+// `opus`). Execution costs only, in milli-USD with warm cache. Distillation
+// is charged separately so no static baseline inherits the protocol's fee.
+const scenarios = all.map((id) => {
   const pick = (arm) => rows.filter((r) => r.task === id && r.arm === arm);
-  const outcome = (rs) => ({ resourceCost: round(mean(rs.map(warm)) * 1000, 3), failures: rs.every((r) => r.accepted) ? 0 : 1, escalations: 0, incidentLoss: 0 });
+  const outcome = (rs) => ({ resourceCost: round(mean(rs.map(warm)) * 1000, 4), failures: rs.every((r) => r.accepted) ? 0 : 1, escalations: 0, incidentLoss: 0 });
   const t1 = id.endsWith('1') ? pick('t1cold') : pick('t1pb');
   const t3 = pick('t3cold');
   const cls = tasks.tasks[id].class;
@@ -112,7 +118,28 @@ const scenarios = all.map((id, index) => {
   };
 });
 
-const report = { generated: 'pilot-v1', runs: rows.length, distillRuns: distill.length, arms, contrasts, economics };
-fs.writeFileSync(path.join(data, 'summary.json'), `${JSON.stringify(report, null, 2)}\n`);
-fs.writeFileSync(path.join(data, 'scenarios.jsonl'), scenarios.map((s) => JSON.stringify(s)).join('\n') + '\n');
-process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+const chronological = replayPilot({
+  scenarios,
+  ledger: parseLedger(fs.readFileSync(path.join(here, 'state/ledger.md'), 'utf8')),
+  playbook: parsePlaybook(fs.readFileSync(path.join(here, 'state/playbook.md'), 'utf8')),
+  config: JSON.parse(fs.readFileSync(path.join(here, 'pilot-v1.config.json'), 'utf8'))
+});
+const accounting = {
+  unit: 'USD for all nine tasks', warm: costs(tasks, rows, distill, 'usdWarm'),
+  raw: costs(tasks, rows, distill, 'usd'), chronological,
+  probes: chronological.reduce((n, c) => n + c.probes.length, 0),
+  decays: chronological.reduce((n, c) => n + c.decays, 0)
+};
+assert.equal(round(chronological.reduce((s, c) => s + c.executionMilliUSD, 0) / 1000, 7), accounting.warm.execution);
+const report = { generated: 'pilot-v1', runs: rows.length, distillRuns: distill.length, arms, contrasts, economics, accounting };
+const summary = `${JSON.stringify(report, null, 2)}\n`;
+const outputs = { 'summary.json': summary, 'scenarios.jsonl': scenarios.map(s => JSON.stringify(s)).join('\n') + '\n' };
+for (const [file, contents] of Object.entries(outputs)) {
+  const target = path.join(data, file);
+  if (process.argv.includes('--check')) {
+    assert.equal(fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n'), contents, `stale pilot artifact: ${file}`);
+  } else {
+    fs.writeFileSync(target, contents);
+  }
+}
+process.stdout.write(summary);

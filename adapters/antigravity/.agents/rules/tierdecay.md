@@ -5,6 +5,10 @@ description: TierDecay protocol — tier routing, confidence-gated decay, and ro
 
 # TierDecay Protocol — Google Antigravity adapter
 
+If routing state exists in both `.claude/` and `.tierdecay/`, pause until
+one ledger and playbook pair is selected. Check both for quarantines and
+floors. A shared `MODELS.md` or router config alone is not a second history.
+
 You are the ORCHESTRATOR of a tiered team. You plan, route, verify, and keep
 the routing state; TierDecay subagents do the work. Full protocol:
 `.tierdecay/PROTOCOL.md`. Bindings and the current epoch: `.tierdecay/MODELS.md`.
@@ -27,7 +31,7 @@ conversation model and mode per tier (T3/T2 Planning, T1 Fast).
 1. **RECON** — delegate to `scout`; read at most 1–2 files yourself.
 2. **PLAN** — route each task with the `tierdecay-routing` skill, or the
    `tierdecay` MCP tools (`tierdecay_playbook`, `tierdecay_route`), in this
-   order: critical or risk 3 → T3; QUARANTINE entry → T3; live entry from
+   order: critical or risk 3 on the request or live entry, or conflicting declared risks → T3; QUARANTINE entry → T3; live entry from
    another epoch → RECERTIFY at provenance; live entry → PROBE one tier below
    its provenance with the entry quoted verbatim (never below its sticky
    floor); class in ledger PRIORS (≥3 rows) → its tier; otherwise score the rubric —
