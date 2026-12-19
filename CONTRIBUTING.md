@@ -13,10 +13,9 @@ is welcome.
 - **Improve an existing adapter** — tighten a context file, fix a model
   binding, shrink line count without losing an invariant.
 - **Docs** — the README, SPEC, and adapter READMEs. Clarity over volume.
-- **Share a real decay curve** — post an anonymized `ledger.md` (or the
-  `predicted`/`executed`/`outcome` columns) from your own repo. Real posteriors
-  are the only benchmarks this project trusts. See "post your ledger, not ours"
-  in the README.
+- **Report a downstream trial** with [redacted counts and a reproducible check](docs/ADOPTION.md).
+  Failed trials and decisions to disable routing are useful evidence too.
+- **Check an integration** with the [version 1 contract fixtures](docs/CONTRACTS.md).
 - **Extend the pilot** — add task classes the fast tier fails cold (the regime
   where the playbook should matter and pilot v1 did not reach), or rerun it
   with other models; `benchmarks/pilot-v1/RESULTS.md` explains the harness.

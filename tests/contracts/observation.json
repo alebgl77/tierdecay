@@ -1,0 +1,15 @@
+{
+  "date": "2024-02-29",
+  "class": "add-adapter-cli",
+  "predicted": "T1",
+  "executed": "T2",
+  "outcome": "pass",
+  "escalations": 1,
+  "playbook": "PB-1",
+  "obsId": "example-1",
+  "resourceCost": 4.25,
+  "failures": 0,
+  "incidentLoss": 0,
+  "risk": 1,
+  "epoch": "synthetic-v1"
+}

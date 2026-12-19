@@ -661,6 +661,12 @@ test('versioned route and replay goldens are byte-identical and document the ben
   assert.match(fs.readFileSync(path.join(ROOT, 'benchmarks/README.md'), 'utf8'), new RegExp(hash));
 });
 
+test('contract v1 compatibility', () => {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'test-contracts.js')], { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
 process.on('exit', () => {
   if (!process.exitCode) process.stdout.write(`1..${count}\n`);
 });

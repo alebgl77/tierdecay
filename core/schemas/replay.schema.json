@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tierdecay.dev/schemas/replay.schema.json",
+  "type": "object",
+  "required": ["schemaVersion", "policy", "scenarios", "totals", "decisions", "finalStateHash"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "policy": { "enum": ["legacy", "shadow", "optimize"] },
+    "scenarios": { "$ref": "#/$defs/count" },
+    "finalStateHash": { "$ref": "decision.schema.json#/$defs/hash" },
+    "totals": {
+      "type": "object",
+      "required": ["fullyLoadedLoss", "resourceCost", "failures", "escalations", "incidents", "probes", "promotions", "refusals", "regret", "legacyFullyLoadedLoss"],
+      "properties": {
+        "fullyLoadedLoss": { "type": "number", "minimum": 0 },
+        "resourceCost": { "type": "number", "minimum": 0 },
+        "failures": { "$ref": "#/$defs/count" },
+        "escalations": { "$ref": "#/$defs/count" },
+        "incidents": { "$ref": "#/$defs/count" },
+        "probes": { "$ref": "#/$defs/count" },
+        "promotions": { "$ref": "#/$defs/count" },
+        "refusals": { "$ref": "#/$defs/count" },
+        "regret": { "type": "number", "minimum": 0 },
+        "legacyFullyLoadedLoss": { "type": "number", "minimum": 0 }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "tier", "predicted", "executed", "action", "stateHash"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$" },
+          "tier": { "$ref": "decision.schema.json#/$defs/tier" },
+          "predicted": { "$ref": "decision.schema.json#/$defs/tier" },
+          "executed": { "$ref": "decision.schema.json#/$defs/tier" },
+          "action": { "$ref": "decision.schema.json#/$defs/action" },
+          "stateHash": { "$ref": "decision.schema.json#/$defs/hash" }
+        }
+      }
+    }
+  },
+  "$defs": { "count": { "type": "integer", "minimum": 0 } }
+}
