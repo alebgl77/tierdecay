@@ -305,6 +305,12 @@ test('ordered pilot-v1 bench reproduces execution costs before separate distilla
   assert.equal(summary.arms.t1pb.accepted, summary.arms.t1pb.runs);
 });
 
+test('pilot v2 grading, chronology and complete costs', () => {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'test-pilot-v2.js')], { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
 process.on('exit', () => {
   if (!process.exitCode) process.stdout.write(`1..${count}\n`);
 });
