@@ -14,7 +14,9 @@ if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(version || '') || !archive) {
   process.stderr.write('usage: sbom.js <version> <archive>\n');
   process.exit(2);
 }
-const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+// The release workflow runs a temporary copy of this script from the
+// tagged checkout. Read that checkout's manifest, including for backfills.
+const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
 if (pkg.version !== version) {
   process.stderr.write(`package.json version ${pkg.version} != ${version}\n`);
   process.exit(2);

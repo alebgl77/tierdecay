@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       create: ${{ steps.plan.outputs.create }}
+      resume: ${{ steps.plan.outputs.resume }}
       tag: ${{ steps.plan.outputs.tag }}
       sha: ${{ steps.plan.outputs.sha }}
     steps:
@@ -42,6 +43,7 @@ jobs:
       - id: plan
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version="${INPUT_VERSION:-$(node -p 'require("./package.json").version')}"
@@ -53,8 +55,19 @@ jobs:
           git merge-base --is-ancestor "$sha" origin/main \
             || { echo "::error::$sha is not on main"; exit 1; }
           create=false
+          resume=false
           if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null; then
-            echo "${tag} already exists; nothing to do."
+            # A prior run can fail between pushing the tag and creating the
+            # release. Never move a tag or overwrite an existing release.
+            releases="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name')"
+            if grep -Fxq "$tag" <<< "$releases"; then
+              echo "${tag} already has a release."
+            else
+              sha="$(git rev-parse "refs/tags/${tag}^{commit}")"
+              git merge-base --is-ancestor "$sha" origin/main
+              echo "Recheck ${tag} at ${sha} before resuming publication."
+              resume=true
+            fi
           elif grep -q "^## \[${version}\] - " CHANGELOG.md; then
             create=true
             echo "${tag} will be created at ${sha}."
@@ -63,6 +76,7 @@ jobs:
           fi
           {
             echo "create=${create}"
+            echo "resume=${resume}"
             echo "tag=${tag}"
             echo "sha=${sha}"
           } >> "$GITHUB_OUTPUT"
@@ -129,10 +143,15 @@ jobs:
   release:
     name: Publish release
     needs: [plan, tag]
-    if: ${{ !cancelled() && needs.tag.result == 'success' }}
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.tag.result == 'success' ||
+       (needs.plan.outputs.resume == 'true' && needs.tag.result == 'skipped'))
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.plan.outputs.tag }}
-      verified: true
+      commit: ${{ needs.plan.outputs.sha }}
+      # On recovery the original tagged revision goes through full CI again.
+      verified: ${{ needs.tag.result == 'success' }}
     permissions:
       contents: write
