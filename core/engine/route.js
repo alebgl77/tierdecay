@@ -3,7 +3,7 @@
 const { CLASS_RE, StateError } = require('./markdown');
 const { canonicalHash, serialized } = require('./canonical');
 const { needsRecertification } = require('./decay');
-const { ValidationError, validateConfig, validateMeasurements, tierStatistics, ensureFinite } = require('./statistics');
+const { ValidationError, validateConfig, validateMeasurements, tierStatistics, ensureFinite, qualifies } = require('./statistics');
 
 const TIER_NUMBER = { T1: 1, T2: 2, T3: 3 };
 const NUMBER_TIER = { 1: 'T1', 2: 'T2', 3: 'T3' };
@@ -137,8 +137,7 @@ function safeIncumbent(incumbent, cell, request, config) {
     const tier = NUMBER_TIER[number];
     const stats = tierStatistics(cell, tier, config);
     if (stats) statistics[tier] = stats;
-    if (stats && stats.n >= config.minSamples
-        && stats.failureUpper <= config.failureThresholds[request.risk]) {
+    if (qualifies(stats, request.risk, config)) {
       safeTiers.push(tier);
     }
   }
@@ -198,10 +197,11 @@ function optimizedRoute(request, ledger, playbook, config, legacy, resolved) {
   const incumbentStats = tierStatistics(cell, incumbent, config);
   const lowerStats = tierStatistics(cell, lower, config);
   const statistics = { incumbent: incumbentStats, lower: lowerStats };
-  if (incumbentStats && lowerStats
-      && incumbentStats.n >= config.minSamples && lowerStats.n >= config.minSamples
-      && ensureFinite(lowerStats.upper + config.margin, 'exploit comparison') < incumbentStats.lower
-      && lowerStats.failureUpper <= config.failureThresholds[request.risk]) {
+  if (lowerStats?.unknown) {
+    return { tier: incumbent, action: 'refusal', reason: 'unresolved-outcomes', playbook: entry.id, voi: null, statistics };
+  }
+  if (qualifies(incumbentStats, request.risk, config) && qualifies(lowerStats, request.risk, config)
+      && ensureFinite(lowerStats.upper + config.margin, 'exploit comparison') < incumbentStats.lower) {
     return { tier: lower, action: 'exploit', reason: 'established-lower-tier', playbook: entry.id, statistics };
   }
 
@@ -218,8 +218,7 @@ function optimizedRoute(request, ledger, playbook, config, legacy, resolved) {
   }
   if (request.recurring && request.horizon >= 2 && request.risk <= config.maxProbeRisk
       && voi !== null && voi > config.minimumVoi
-      && lowerStats.n >= config.minSamples
-      && lowerStats.failureUpper <= config.failureThresholds[request.risk]) {
+      && qualifies(lowerStats, request.risk, config)) {
     return { tier: lower, action: 'probe', reason: 'positive-voi', playbook: entry.id, voi, statistics };
   }
   return { tier: incumbent, action: 'refusal', reason: 'insufficient-safe-evidence', playbook: entry.id, voi, statistics };

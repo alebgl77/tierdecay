@@ -123,9 +123,23 @@ function metricLoss(metrics, risk, config) {
     + metrics.incidentLoss, 'fully loaded loss');
 }
 
+function classifyOutcome(outcome) {
+  if (outcome === 'pass') return 'accepted';
+  if (outcome === 'fail') return 'rejected';
+  return 'unknown';
+}
+
+// Keep unresolved measurements in cost accounting. Neither they nor the
+// remaining subset of the same cell can justify a cheaper execution.
+function qualifies(stats, risk, config) {
+  return risk < 3 && !!stats && !stats.unknown && stats.n >= config.minSamples
+    && stats.failureUpper <= config.failureThresholds[risk];
+}
+
 function tierStatistics(observations, tier, config) {
   const rows = observations.filter((observation) => observation.executed === tier);
   if (!rows.length) return null;
+  const unknown = rows.filter(row => classifyOutcome(row.outcome) === 'unknown').length;
   const x = interval(rows.map((row) => row.resourceCost / config.costCap), config.confidenceDelta);
   const f = interval(rows.map((row) => row.failures > 0 ? 1 : 0), config.confidenceDelta);
   const e = interval(rows.map((row) => row.escalations / config.maximumEscalations), config.confidenceDelta);
@@ -138,10 +152,11 @@ function tierStatistics(observations, tier, config) {
     + config.incidentCap * d[bound], `fully loaded ${bound} bound`);
   return {
     n: rows.length,
+    ...(unknown ? { unknown } : {}),
     mean: combine('mean'), lower: combine('lower'), upper: combine('upper'),
     failureMean: f.mean, failureLower: f.lower, failureUpper: f.upper,
     components: { resource: x, failure: f, escalation: e, incident: d }
   };
 }
 
-module.exports = { ValidationError, validateConfig, validateMeasurements, tierStatistics, metricLoss, ensureFinite };
+module.exports = { ValidationError, validateConfig, validateMeasurements, tierStatistics, metricLoss, ensureFinite, qualifies, classifyOutcome };

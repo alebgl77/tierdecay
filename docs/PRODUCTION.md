@@ -120,3 +120,7 @@ Same inputs, same bytes: outputs are canonical JSON with sorted keys and fixed
 numeric precision, no timestamps, no locale-dependent ordering, and no random
 source (`bench` uses an explicit seed). This makes routing decisions diffable
 in code review and reproducible in incident analysis.
+
+## Review costs before rollout
+
+Use the [calibration and monitoring guide](CALIBRATION.md) to review measured bounds and export local Prometheus snapshots. The example Grafana dashboard tracks acceptance, cost per accepted task and incomplete measurements. Both commands are read-only.

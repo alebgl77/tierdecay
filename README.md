@@ -52,6 +52,8 @@ The example proposes a T1 trial for `add-adapter-cli` using entry `PB-1`.
 A trial is a recommendation. A permanent downgrade requires verified results.
 [Install for your client](#quick-start) · [Plan a measured rollout](docs/COLLECTION.md) · [Read the pilot results](benchmarks/pilot-v1/RESULTS.md)
 
+[Calibrate cost bounds and export Prometheus metrics](docs/CALIBRATION.md)
+
 ## The problem
 
 Model routing is now built in: Cursor's router picks a model per request,
