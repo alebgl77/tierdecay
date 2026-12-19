@@ -259,6 +259,23 @@ test('workspace resolves portable, native, and explicit layouts', () => {
   assert.equal(statePaths(native, { ledger: 'x.md' }).layout, 'explicit');
 });
 
+test('release SBOM reads the tagged checkout when run from a temporary copy', () => {
+  const tmp = tmpdir();
+  try {
+    const tool = path.join(tmp, 'sbom.js');
+    const archive = path.join(tmp, 'tierdecay-' + VERSION + '.tar.gz');
+    fs.copyFileSync(path.join(ROOT, 'scripts/sbom.js'), tool);
+    fs.writeFileSync(archive, 'archive fixture');
+    const run = version => spawnSync(process.execPath, [tool, version, archive], { cwd: ROOT, encoding: 'utf8' });
+    const result = run(VERSION);
+    assert.equal(result.status, 0, result.stderr);
+    const { component } = JSON.parse(result.stdout).metadata;
+    assert.equal(component.version, VERSION);
+    assert.equal(component.hashes[0].content, require('node:crypto').createHash('sha256').update('archive fixture').digest('hex'));
+    assert.equal(run('999.0.0').status, 2);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
 test('bash completion is valid shell and lists every command', () => {
   const result = cli(['completion', '--shell', 'bash']);
   assert.equal(result.status, 0);
