@@ -94,6 +94,7 @@ criticality, horizon and the exact playbook reference.
 | `cells` | Counts per exact class, risk, epoch and executed tier. A row with multiple retries contributes at most one failed task. |
 | `additionalPasses` | Optimistic shortfall if every additional task passes. Recompute after each real result. |
 | `safe` | Meets the statistical sample and failure-bound criteria. Independent class and request guards still apply. |
+| `unknown` | Outcomes without a verified `pass` or `fail`. A required cell with any such row places collection on hold until the record can be reconciled. |
 | `plans[].steps` | Coverage gaps for the incumbent and, when permitted, the adjacent lower tier. A blocked request has no collection steps. |
 | `summary.ready` | All required cells in scope meet the sample and failure-bound criteria, with at least one target and no blocked groups. This does not activate a policy. |
 

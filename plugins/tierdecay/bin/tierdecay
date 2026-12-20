@@ -21,6 +21,8 @@ const COMMANDS = {
   status: ['ledger', 'playbook', 'config', 'epoch', 'root'],
   export: ['format', 'out', 'ledger', 'playbook', 'config', 'epoch', 'root'],
   collect: ['request', 'ledger', 'playbook', 'config', 'root'],
+  calibrate: ['ledger', 'playbook', 'config', 'root'],
+  metrics: ['ledger', 'playbook', 'config', 'root', 'format'],
   history: ['limit', 'ledger', 'playbook', 'root'],
   'init-measured': ['ledger', 'out'],
   bench: ['scenario', 'ledger', 'playbook', 'config', 'permutations', 'seed', 'root'],
@@ -39,6 +41,8 @@ Usage:
   tierdecay observe --observation FILE [--append LEDGER]
   tierdecay init-measured --out NEW_FILE [--ledger LEGACY_FILE]
   tierdecay collect [--request FILE] [STATE]
+  tierdecay calibrate [STATE]
+  tierdecay metrics [--format prometheus|json] [STATE]
   tierdecay history [--limit N] [--root DIR] [--ledger FILE --playbook FILE]
   tierdecay replay --scenario FILE --config FILE [--policy shadow|optimize] [STATE]
   tierdecay bench --scenario FILE --config FILE [--permutations N] [--seed S] [STATE]
@@ -144,7 +148,13 @@ _tierdecay() {
     return
   fi
   case "$prev" in
-    --format) COMPREPLY=( $(compgen -W "${FORMATS.join(' ')}" -- "$cur") ); return ;;
+    --format)
+      if [ "\${COMP_WORDS[1]}" = metrics ]; then
+        COMPREPLY=( $(compgen -W "prometheus json" -- "$cur") )
+      else
+        COMPREPLY=( $(compgen -W "${FORMATS.join(' ')}" -- "$cur") )
+      fi
+      return ;;
     --policy) COMPREPLY=( $(compgen -W "legacy shadow optimize" -- "$cur") ); return ;;
     --shell) COMPREPLY=( $(compgen -W "bash" -- "$cur") ); return ;;
     --allow-ledger-append) COMPREPLY=( $(compgen -W "true false" -- "$cur") ); return ;;
@@ -214,7 +224,13 @@ function main(argv) {
   }
   const { ledger, playbook, playbookText } = stateOf(options, paths);
   const viewEpoch = () => resolveEpoch(paths, options.epoch, options.config === '-' ? activeConfig(options, paths) : undefined);
-  if (command === 'collect') {
+  if (command === 'calibrate' || command === 'metrics') {
+    const config = json(options.config === '-' ? '-' : paths.config);
+    const result = command === 'calibrate'
+      ? require('../core/engine/calibrate').calibrate({ ledger, config })
+      : require('../core/engine/metrics').metrics({ ledger, config, format: options.format });
+    process.stdout.write(typeof result === 'string' ? result : stableStringify(result) + '\n');
+  } else if (command === 'collect') {
     const { collectionPlan } = require('../core/engine/collection');
     const config = activeConfig(options, paths);
     const request = options.request === undefined ? undefined : json(options.request);

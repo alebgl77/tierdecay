@@ -287,6 +287,12 @@ test('bash completion is valid shell and lists every command', () => {
   assert.equal(cli(['completion', '--shell', 'fish']).status, 2);
 });
 
+test('calibration, CLI metrics and dashboard agreement', () => {
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'test-calibration-metrics.js')], { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
 (async () => {
   for (const run of pending) await run();
   if (!process.exitCode) process.stdout.write(`1..${count}\n`);

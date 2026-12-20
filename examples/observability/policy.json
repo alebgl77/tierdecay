@@ -1,0 +1,21 @@
+{
+  "enabled": false,
+  "calibrated": false,
+  "bindingEpoch": "bindings-a",
+  "costUnit": "example-units",
+  "confidenceDelta": 0.1,
+  "costCap": 3,
+  "incidentCap": 10,
+  "failurePenalty": 3,
+  "escalationPenalty": 2,
+  "riskWeight": 2,
+  "riskExposure": [0, 1, 2, 4],
+  "minSamples": 2,
+  "margin": 0.1,
+  "failureThresholds": [0.5, 0.4, 0.2, 0],
+  "probeOverhead": 0.5,
+  "minimumVoi": 0.1,
+  "maxProbeRisk": 2,
+  "maximumFailures": 4,
+  "maximumEscalations": 2
+}

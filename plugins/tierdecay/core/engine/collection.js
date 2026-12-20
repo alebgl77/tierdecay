@@ -9,7 +9,7 @@ const { MEASURED_HEADER, MEASURED_SEPARATOR } = require('./observation');
 const { validateRequest, legacyRoute, resolveClassState } = require('./route');
 const { defaultRoute } = require('./status');
 const { DEFAULT_ENTRY_RISK } = require('./decay');
-const { ValidationError, validateConfig, validateMeasurements, tierStatistics, ensureFinite } = require('./statistics');
+const { ValidationError, validateConfig, validateMeasurements, tierStatistics, ensureFinite, qualifies, classifyOutcome } = require('./statistics');
 
 const HISTORY_LIMIT = 50;
 
@@ -84,6 +84,9 @@ function collectionPlan({ ledger, playbook, config, request }) {
     const bucket = groups.get(key);
     const { class: taskClass, risk, rows } = bucket;
     const target = targets(bucket, ledger, playbook, epoch, request);
+    if (!target.blocked && rows.some(row =>
+      (row.executed === target.incumbent || row.executed === target.lower) &&
+      classifyOutcome(row.outcome) === 'unknown')) target.blocked = 'unresolved-outcomes';
     if (!target.blocked && thresholds[risk] === null) target.blocked = 'no-finite-sample-target';
     const steps = [];
     for (const executed of ['T3', 'T2', 'T1']) {
@@ -93,12 +96,12 @@ function collectionPlan({ ledger, playbook, config, request }) {
       const stats = tierStatistics(observed, executed, active);
       const minimum = thresholds[risk];
       const total = failed ? requiredCount(active, risk, failed) : minimum;
-      const additionalPasses = total === null ? null : Math.max(0, total - n);
-      const safe = risk !== 3 && n >= active.minSamples && stats.failureUpper <= active.failureThresholds[risk];
+      const additionalPasses = total === null || stats?.unknown ? null : Math.max(0, total - n);
+      const safe = qualifies(stats, risk, active);
       const role = executed === target.incumbent ? 'incumbent' : executed === target.lower ? 'lower' : null;
       const required = !target.blocked && role !== null;
       cells.push({ class: taskClass, risk, epoch, executed, role, n, failed, minimum, additionalPasses,
-        failureUpper: stats?.failureUpper ?? null, safe, required });
+        unknown: stats?.unknown ?? 0, failureUpper: stats?.unknown ? null : stats?.failureUpper ?? null, safe, required });
       if (required && !safe) steps.push({ executed, role, additionalPasses });
     }
     let action = 'review-shadow-results';

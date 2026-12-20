@@ -6,6 +6,9 @@ no clock or random source. Routing never edits state; `observe --append` is
 the explicit ledger write path and uses wall-clock time for lock expiry.
 Skills export writes derived files. Markdown remains the source of truth.
 
+See [cost calibration and observability](../docs/CALIBRATION.md) for
+reviewing measurement bounds and exporting Prometheus gauges.
+
 ## Safety model
 
 With an economic configuration, `shadow` is the default policy; without one,
@@ -227,7 +230,9 @@ non-negativity, finiteness, safe counters, and unique IDs are validated across
 all epochs. `observe` requires strict JSON types and a valid ISO
 `YYYY-MM-DD` date. Exact `pass` requires zero failures; exact `fail` requires
 at least one; other
-non-empty outcome labels remain allowed. Legacy routing does not load a router
+non-empty outcome labels remain allowed. They retain their cost but block
+the corresponding class, epoch, risk and executed tier from statistical
+qualification until the outcomes are resolved. Legacy routing does not load a router
 configuration.
 
 `benchmarks/synthetic-v1.jsonl` is deterministic synthetic data for regression

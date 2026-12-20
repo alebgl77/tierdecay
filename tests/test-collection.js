@@ -134,6 +134,20 @@ test('observing T3 alone cannot fill the T2 gap. Paired coverage allows a review
   assert.equal(complete.summary.ready, true);
   assert.equal(complete.plans[0].action, 'review-shadow-results');
   assert.equal(route({ ...seen, policy: 'optimize' }).effective.tier, 'T2');
+  for (const tier of ['T2', 'T3']) {
+    observations.push(row(113, { epoch, executed: tier, outcome: 'unverified' }));
+    const unresolved = collectionPlan(seen);
+    assert.equal(unresolved.summary.ready, false);
+    assert.equal(unresolved.plans[0].blocked, 'unresolved-outcomes');
+    assert.equal(cell(unresolved, tier).unknown, 1);
+    assert.equal(cell(unresolved, tier).safe, false);
+    assert.equal(cell(unresolved, tier).additionalPasses, null);
+    assert.equal(route({ ...seen, policy: 'optimize' }).effective.tier, 'T3');
+    observations.pop();
+  }
+  observations.push(row(113, { epoch, executed: 'T1', outcome: 'unverified' }));
+  assert.equal(collectionPlan(seen).summary.ready, true);
+  assert.equal(route({ ...seen, policy: 'optimize' }).effective.tier, 'T2');
 });
 
 test('a positive exploration score cannot override a higher configured sample floor', () => {
